@@ -1,0 +1,85 @@
+name: Test Maker Deploy
+
+# Push ya "Run workflow" se site live. 5h10m par khud dobara chalti hai; band karne ke liye run Cancel karein.
+# Secrets: TUNNEL_TOKEN, TUNNEL_HOSTNAME, BACKUP_SECRET_KEY, DJANGO_SECRET_KEY, GEMINI_API_KEY,
+#          ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_SCHOOL_NAME (optional), FCM_SERVICE_ACCOUNT_JSON (optional)
+# Variables: ALLOW_FRESH_DB (sirf pehli dafa), ALLOW_DESTRUCTIVE_MIGRATIONS, USE_CELERY (0 = worker band)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["teacher_app/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: testmaker-server
+  cancel-in-progress: false
+
+jobs:
+  serve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: testmaker, MYSQL_DATABASE: testmaker }
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1" --health-interval=10s --health-retries=10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      DB_PASSWORD: testmaker
+      DB_HOST: 127.0.0.1
+      DEBUG: "0"
+      USE_HTTPS: "1"
+      BEHIND_PROXY: "1"
+      USE_CELERY: ${{ vars.USE_CELERY || '1' }}
+      SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+      TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
+      BACKUP_SECRET_KEY: ${{ secrets.BACKUP_SECRET_KEY }}
+      ALLOWED_HOSTS: ${{ secrets.TUNNEL_HOSTNAME }},localhost,127.0.0.1
+      CSRF_TRUSTED_ORIGINS: https://${{ secrets.TUNNEL_HOSTNAME }}
+      ALLOW_FRESH_DB: ${{ vars.ALLOW_FRESH_DB }}
+      ALLOW_DESTRUCTIVE_MIGRATIONS: ${{ vars.ALLOW_DESTRUCTIVE_MIGRATIONS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - name: Install
+        run: |
+          pip install -r requirements.txt gunicorn whitenoise "celery[redis]>=5.3,<6.0" arabic-reshaper python-bidi
+          curl -fsSL -o cf.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+          sudo dpkg -i cf.deb
+      - name: Secrets check
+        run: |
+          for v in TUNNEL_TOKEN BACKUP_SECRET_KEY SECRET_KEY CSRF_TRUSTED_ORIGINS; do
+            [ -n "${!v}" ] && [ "${!v}" != "https://" ] || { echo "::error::$v secret nahi mila"; exit 1; }
+          done
+      - name: Restore database aur media
+        run: bash scripts/restore.sh
+      - name: Migrate aur admin
+        env:
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_SCHOOL_NAME: ${{ secrets.ADMIN_SCHOOL_NAME }}
+        run: |
+          python manage.py shell < scripts/migration_guard.py 2>&1 | tee guard.txt
+          ! grep -q BLOCKED guard.txt
+          python manage.py migrate --noinput
+          python manage.py ensure_admin
+          if [ "$USE_CELERY" = 1 ]; then python manage.py requeue_jobs; fi
+          echo "READY=1" >> "$GITHUB_ENV"
+      - name: Server chalao
+        run: bash scripts/serve.sh
+      - name: Aakhri backup
+        if: ${{ always() && env.READY == '1' }}
+        run: bash scripts/snapshot.sh
