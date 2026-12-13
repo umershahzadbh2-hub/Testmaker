@@ -221,7 +221,7 @@ class ListDetailStatusTests(JobBase):
                                         "total_pages": 5, "scope": "selected", "language": "same", "difficulty": "mixed",
                                         "ranges": [{"title": "Chapter 2", "start": 6, "end": 10, "chapter_id": self.c2.pk}]})
         Question.objects.create(owner=self.sana, subject=self.book.subject, text="a", book=self.book, generation=j, approved=True)
-        Question.objects.create(owner=self.sana, subject=self.book.subject, text="b", book=self.book, generation=j)
+        Question.objects.create(owner=self.sana, subject=self.book.subject, text="b", book=self.book, generation=j, approved=False)
         d = self.get("api_teacher_job", self.a, [j.pk]).json()["job"]           # admin dusre ki job dekh sakta hai
         self.assertEqual((d["made"], d["n_pending"], d["owner"], d["can_review"]), (2, 1, "sana", True))
         self.assertEqual(d["params"]["ranges"], [{"title": "Chapter 2", "start": 6, "end": 10}])

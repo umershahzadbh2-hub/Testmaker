@@ -135,7 +135,9 @@ class SchoolTests(AccountBase):
         f = SimpleUploadedFile("logo.png", b"not an image", content_type="image/png")
         r = self.client.post(reverse("api_teacher_school"), {"name": "School A", "logo": f}, **auth(self.a))
         self.assertEqual(r.status_code, 400)
-        f = SimpleUploadedFile("logo.gif", png(), content_type="image/gif")
+        gif = (b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00"
+               b",\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;")      # asli GIF (Django format Pillow se pehchanta hai)
+        f = SimpleUploadedFile("logo.gif", gif, content_type="image/gif")
         r = self.client.post(reverse("api_teacher_school"), {"name": "School A", "logo": f}, **auth(self.a))
         self.assertEqual(r.status_code, 400)
         self.assertFalse(access.school_of(self.ali).logo)

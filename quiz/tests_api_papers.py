@@ -110,7 +110,8 @@ class ListDetailAccessTests(PaperBase):
         self.assertEqual(r.status_code, 201, r.content)
         p = r.json()["paper"]
         self.assertEqual((p["total_marks"], p["target_marks"], p["differs"]), (1 + 3 + 1 + 1 + 5, 20, True))
-        self.assertEqual(self.texts(r), [["MCQ one?", "Approved three?", "Spare MCQ?"], ["Short two?"], ["Long five?"]])
+        # job ke sawal: tarteeb chapter ke hisab se (Chapter 1: MCQ one, Spare; Chapter 2: Approved three)
+        self.assertEqual(self.texts(r), [["MCQ one?", "Spare MCQ?", "Approved three?"], ["Short two?"], ["Long five?"]])
         d = self.detail(self.t, p["id"]).json()["paper"]
         self.assertEqual(d["sections"][0]["marks"], 3)
         self.assertEqual(d["sections"][0]["questions"][0]["options"]["A"], "a")
