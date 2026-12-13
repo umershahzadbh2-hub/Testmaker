@@ -328,7 +328,8 @@ def logout(request):
         push_token = None
     if push_token:
         try:
-            teacher_push.remove_token(request.user, push_token)
+            with transaction.atomic():
+                teacher_push.remove_token(request.user, push_token)
         except Exception:                    # push ka masla logout ko kabhi nahi rokta
             log.warning("logout par push token hata nahi saka")
     return _ok(message="Logout ho gaya.")

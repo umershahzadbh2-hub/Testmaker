@@ -84,8 +84,10 @@ def create_missing_schools(**kwargs):
     """migrate ke baad: har purane user ke liye ek School bana do (kuch khota nahi)."""
     from django.contrib.auth import get_user_model
     try:
+        from django.db import transaction
         for u in get_user_model().objects.filter(profile__school__isnull=True) | \
                 get_user_model().objects.filter(profile__isnull=True):
-            ensure_profile(u)
+            with transaction.atomic():
+                ensure_profile(u)
     except Exception:       # tables abhi tayyar nahi (adhoori migration) to chup chap guzar jao
         pass

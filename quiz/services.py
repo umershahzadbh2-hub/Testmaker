@@ -3,7 +3,7 @@ import base64, difflib, io, json, logging, re, socket, threading, time, urllib.r
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import connections
+from django.db import connections, transaction
 from django.utils import timezone
 from pypdf import PdfReader, PdfWriter
 
@@ -419,7 +419,8 @@ def regenerate_question(q):
     """Ek sawal ki jagah naya sawal; AI ka kharcha is sawal ke owner ke school ke naam likha jata hai."""
     from .access import school_of
     try:
-        school_id = school_of(q.owner).pk
+        with transaction.atomic():
+            school_id = school_of(q.owner).pk
     except Exception:
         school_id = None
     with aiusage.context(school_id=school_id, user_id=q.owner_id, job_id=q.generation_id, kind="regenerate"):
@@ -490,7 +491,8 @@ def run_generation(job_id):
     from .models import GenerationJob
     job = GenerationJob.objects.select_related("owner").filter(pk=job_id).first()
     try:
-        school_id = school_of(job.owner).pk if job else None
+        with transaction.atomic():
+            school_id = school_of(job.owner).pk if job else None
     except Exception:
         school_id = None
     with aiusage.context(school_id=school_id, user_id=job.owner_id if job else None, job_id=job_id, kind="generate"):

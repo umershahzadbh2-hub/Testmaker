@@ -13,6 +13,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
 
@@ -51,12 +52,14 @@ def record(provider, model, input_tokens, output_tokens):
         i, o = int(input_tokens or 0), int(output_tokens or 0)
         if not (i or o):
             return None
-        return AIUsage.objects.create(
-            school_id=ctx.get("school_id"), user_id=ctx.get("user_id"), job_id=ctx.get("job_id"),
-            kind=ctx.get("kind", AIUsage.GENERATE), provider=provider, model=(model or "")[:80],
-            input_tokens=i, output_tokens=o, cost_usd=cost_usd(provider, i, o))
+        # savepoint: likhna fail ho to bahar ki transaction (MySQL par) kharab na ho
+        with transaction.atomic():
+            return AIUsage.objects.create(
+                school_id=ctx.get("school_id"), user_id=ctx.get("user_id"), job_id=ctx.get("job_id"),
+                kind=ctx.get("kind", AIUsage.GENERATE), provider=provider, model=(model or "")[:80],
+                input_tokens=i, output_tokens=o, cost_usd=cost_usd(provider, i, o))
     except Exception as e:                       # hisaab ki ghalti se kaam nahi rukna chahiye
-        log.warning("AI usage likhne mein masla: %s", type(e).__name__)
+        log.warning("AI usage likhne mein masla: %s: %s", type(e).__name__, str(e)[:200])
         return None
 
 
