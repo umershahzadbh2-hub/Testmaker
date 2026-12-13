@@ -192,7 +192,9 @@ def notify_teacher(user, title, body, data=None, wait=True):
             try:
                 _send_all(tokens, title, body, data)
             finally:
-                connections.close_all()           # thread ke apne DB connections band
+                for conn in connections.all():       # thread ke apne DB connections band
+                    if not conn.in_atomic_block:     # transaction ke andar band karna MySQL par transaction kharab karta hai
+                        conn.close()
         threading.Thread(target=work, daemon=True).start()
         return {"queued": len(tokens)}
     except Exception as e:

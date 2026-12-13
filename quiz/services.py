@@ -316,6 +316,15 @@ def refresh_job_state(job):
     return job
 
 
+def _close_thread_connections():
+    """Thread/worker khatam hone par uske DB connections band karo.
+    Agar connection kisi transaction (atomic block) ke andar hai (jaise tests mein, jab job usi thread mein chalti hai)
+    to band nahi karte: MySQL par isse transaction kharab ho jati hai (TransactionManagementError)."""
+    for conn in connections.all():
+        if not conn.in_atomic_block:
+            conn.close()
+
+
 def start_job(job_id, run_async=True):
     """Job shuru (ya dobara shuru) karo. False agar job pehle se chal rahi hai ya shuru nahi ho sakti."""
     from .models import GenerationJob
@@ -376,7 +385,7 @@ def run_queued_job(job_id, redelivered=False):
     try:
         run_generation(job_id)
     finally:
-        connections.close_all()
+        _close_thread_connections()
     return True
 
 
@@ -386,7 +395,7 @@ def _thread_main(job_id):
     finally:
         with _LOCK:
             _RUNNING.discard(job_id)
-        connections.close_all()      # thread ke apne DB connections band
+        _close_thread_connections()      # thread ke apne DB connections band
 
 
 # ---------------- the engine ----------------
