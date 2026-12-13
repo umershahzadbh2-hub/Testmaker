@@ -151,13 +151,15 @@ class GenerateViewTests(TestCase):
         self.assertEqual(self.client.get(reverse("book_detail", args=[self.book.pk])).status_code, 200)
 
     def test_valid_request_creates_job_with_totals(self):
-        r = self.client.post(self.url, self.data(scope="selected", chapters=[2, 3]))
+        # asal ids lo: MySQL mein auto-increment tests ke beech reset nahi hota, is liye 2 aur 3 hard-code nahi kar sakte
+        ids = list(self.book.chapters.order_by("order").values_list("pk", flat=True))[1:3]
+        r = self.client.post(self.url, self.data(scope="selected", chapters=ids))
         job = GenerationJob.objects.get()
         self.assertRedirects(r, reverse("job_detail", args=[job.pk]))
         self.assertEqual(job.status, GenerationJob.QUEUED)
         p = job.params
         self.assertEqual((p["total_questions"], p["total_marks"], p["total_pages"]), (17, 35, 20))
-        self.assertEqual(p["chapter_ids"], [2, 3])
+        self.assertEqual(p["chapter_ids"], ids)
         self.assertEqual(p["counts"], {"MCQ": 10, "SHORT": 5, "LONG": 2})
         self.assertEqual(self.client.get(reverse("job_detail", args=[job.pk])).status_code, 200)
 
