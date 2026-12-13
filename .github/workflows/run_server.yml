@@ -114,11 +114,16 @@ jobs:
         run: |
           # Cloudflare dashboard mein tunnel ka Public Hostname service = http://localhost:8000 hona chahiye
           echo "SERVER_END_UTC=$(date -u -d '+5 hours' '+%Y-%m-%d %H:%M')" >> "$GITHUB_ENV"
-          setsid nohup cloudflared tunnel --no-autoupdate run --token "$TUNNEL_TOKEN" > cloudflared.log 2>&1 < /dev/null &
+          setsid nohup cloudflared tunnel --no-autoupdate --protocol http2 run --token "$TUNNEL_TOKEN" > cloudflared.log 2>&1 < /dev/null &
           echo $! > tunnel.pid
-          sleep 3
-          kill -0 "$(cat tunnel.pid)" 2>/dev/null || { echo "cloudflared start nahi hua"; cat cloudflared.log; exit 1; }
-          echo "Tunnel shuru (pid $(cat tunnel.pid))"
+          # tunnel ke connect hone ka intezar (zyada se zyada 40 second); na ho to log dikha kar ruk jao
+          for i in $(seq 1 20); do
+            kill -0 "$(cat tunnel.pid)" 2>/dev/null || { echo "cloudflared band ho gaya. Log:"; cat cloudflared.log; exit 1; }
+            grep -q "Registered tunnel connection" cloudflared.log && break
+            sleep 2
+          done
+          grep -q "Registered tunnel connection" cloudflared.log || { echo "Tunnel connect nahi hua. Log:"; cat cloudflared.log; exit 1; }
+          echo "Tunnel shuru aur connect (pid $(cat tunnel.pid))"
 
       - name: Link check aur Summary
         run: bash scripts/health_check.sh
