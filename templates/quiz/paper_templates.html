@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Paper templates{% endblock %}{% block content %}
+<h1>Paper templates</h1>
+<div class="card">{% for key, name in choices %}<p><b>{{ name }}</b>{% if key == default %} ✅ Default{% endif %}
+{% if admin %}{% if key != default %}<form class="inline" method="post" action="{% url 'template_list' %}">{% csrf_token %}<input type="hidden" name="action" value="default"><input type="hidden" name="key" value="{{ key }}"><button class="btn sec">Default banayein</button></form>{% endif %}
+{% if key|slice:":1" == "c" and key != "classtest" %}<a href="{% url 'template_edit' key|slice:'1:' %}">Edit</a>{% endif %}{% endif %}</p>{% endfor %}
+<p class="mut">Board style templates sirf namoona hain; apne board ke model paper se mila lein.</p></div>
+{% if admin %}<div class="card"><h2>{% if item %}Template badlein{% else %}Naya template{% endif %}</h2>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+{% for f in form %}{% if f.field.widget.input_type == "checkbox" %}<label style="display:flex;gap:8px">{{ f }} {{ f.label }}</label>{% else %}<label>{{ f.label }}</label>{{ f }}{{ f.errors }}{% endif %}{% endfor %}
+<p><button class="btn">Save</button></p></form>
+{% if item %}<form method="post" onsubmit="return confirm('Template delete karein?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="btn red">Delete</button></form>{% endif %}</div>{% endif %}
+{% endblock %}

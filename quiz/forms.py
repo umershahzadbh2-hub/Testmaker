@@ -1,8 +1,9 @@
+from . import paper_templates
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from .models import Subject, Question, Paper, Book, School
+from .models import PaperTemplate, Subject, Question, Paper, Book, School
 from pypdf import PdfReader
 from . import access, services
 
@@ -74,7 +75,28 @@ class ReviewEditForm(forms.ModelForm):
         return d
 
 
-class PaperForm(forms.ModelForm):
+class _TemplateChoice:
+    """Template ka dropdown. API purana data bheje (field na ho) to pehle wala template barqarar rehta hai."""
+    def _add_template(self, user):
+        school = access.school_of(user)
+        self.fields["template_key"] = forms.ChoiceField(
+            label="Paper template", required=False, initial=self.instance.template_key,
+            choices=[("", "School ka default")] + paper_templates.choices(school))
+
+    def _post_clean(self):
+        super()._post_clean()
+        if "template_key" in self.data and "template_key" in self.cleaned_data:
+            self.instance.template_key = self.cleaned_data["template_key"]
+
+
+class PaperTemplateForm(forms.ModelForm):
+    class Meta:
+        model = PaperTemplate
+        exclude = ["school"]
+        widgets = {"instructions": forms.Textarea(attrs={"rows": 3})}
+
+
+class PaperForm(_TemplateChoice, forms.ModelForm):
     random_count = forms.IntegerField(
         required=False, min_value=1, label="Ya random questions",
         help_text="Agar neeche se questions select nahi kiye to subject me se itne random questions utha liye jayenge.")
@@ -92,6 +114,7 @@ class PaperForm(forms.ModelForm):
         super().__init__(*a, **kw)
         self.fields["subject"].queryset = access.subjects_for(user)
         _drop_online_fields(self)
+        self._add_template(user)
         self.fields["questions"].queryset = access.questions_for(user).filter(approved=True).select_related("subject")
         self.fields["questions"].label_from_instance = lambda q: f"[{q.subject}] [{q.get_qtype_display()}, {q.marks} marks] {q.text[:90]}"
 
@@ -265,15 +288,20 @@ class GenerateForm(forms.Form):
 _DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
 
-class PaperBuildForm(forms.ModelForm):
+class PaperBuildForm(_TemplateChoice, forms.ModelForm):
     """Review ke baad paper banane ke fields."""
     class Meta:
         model = Paper
         fields = ["title", "exam_name", "class_name", "exam_date", "duration_minutes", "instructions"]
         widgets = {"instructions": forms.Textarea(attrs={"rows": 3}), "exam_date": _DATE}
 
+    def __init__(self, *a, user=None, **kw):
+        super().__init__(*a, **kw)
+        if user:
+            self._add_template(user)
 
-class PaperEditForm(forms.ModelForm):
+
+class PaperEditForm(_TemplateChoice, forms.ModelForm):
     """Paper ke sab fields (purane papers ki class aur date bhi yahan se badal sakte hain)."""
     class Meta:
         model = Paper
@@ -285,3 +313,4 @@ class PaperEditForm(forms.ModelForm):
         super().__init__(*a, **kw)
         self.fields["subject"].queryset = access.subjects_for(user)
         _drop_online_fields(self)
+        self._add_template(user)

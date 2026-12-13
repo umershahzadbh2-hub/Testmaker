@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}Plan{% endblock %}{% block content %}
+<h1>💳 Subscription plan</h1>
+<div class="card">
+<h2>Maujooda plan: {{ summary.plan.name }}{% if summary.plan.is_free %} <span class="mut">(muft)</span>{% else %} <span class="mut">· Rs. {{ summary.plan.price }} / {{ summary.plan.period_days }} din</span>{% endif %}</h2>
+{% if summary.expires %}<p class="mut">Muddat khatam: {{ summary.expires|date:"d M Y, H:i" }}</p>{% endif %}
+<table>
+<tr><th>Cheez</th><th>Istemal</th><th>Had</th></tr>
+<tr><td>AI sawal (is mahine)</td><td>{{ summary.usage.questions_this_month }}</td><td>{% if summary.limits.questions_per_month %}{{ summary.limits.questions_per_month }}{% else %}bila had{% endif %}</td></tr>
+<tr><td>Generation requests (aaj, aap ki)</td><td>{% if jobs_left is None %}-{% else %}{{ jobs_left }} baqi{% endif %}</td><td>{% if summary.limits.jobs_per_day %}{{ summary.limits.jobs_per_day }} / din{% else %}bila had{% endif %}</td></tr>
+<tr><td>Teachers</td><td>{{ summary.usage.teachers }}</td><td>{% if summary.limits.max_teachers %}{{ summary.limits.max_teachers }}{% else %}bila had{% endif %}</td></tr>
+<tr><td>Books</td><td>{{ summary.usage.books }}</td><td>{% if summary.limits.max_books %}{{ summary.limits.max_books }}{% else %}bila had{% endif %}</td></tr>
+</table>
+</div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+{% for p in plans %}
+<div class="card"{% if p.code == current_code %} style="border:2px solid var(--pri)"{% endif %}>
+<h2>{{ p.name }}{% if p.code == current_code %} ✅{% endif %}</h2>
+<p><b>{% if p.price %}Rs. {{ p.price }}{% else %}Muft{% endif %}</b>{% if p.price %} <span class="mut">/ {{ p.period_days }} din</span>{% endif %}</p>
+{% if p.description %}<p class="mut">{{ p.description }}</p>{% endif %}
+<ul style="padding-left:1.1em;margin:.3em 0">
+<li>{% if p.questions_per_month %}{{ p.questions_per_month }} AI sawal / mahina{% else %}AI sawal bila had{% endif %}</li>
+<li>{% if p.max_teachers %}{{ p.max_teachers }} teachers tak{% else %}teachers bila had{% endif %}</li>
+<li>{% if p.max_books %}{{ p.max_books }} books tak{% else %}books bila had{% endif %}</li>
+</ul>
+</div>
+{% endfor %}
+</div>
+<div class="card"><p>Plan badalne ke liye rabta karein{% if support_phone %}: <b>{{ support_phone }}</b>{% endif %}{% if support_email %} · {{ support_email }}{% endif %}. <span class="mut">(Online payment agle step mein aa raha hai.)</span></p></div>
+{% endblock %}

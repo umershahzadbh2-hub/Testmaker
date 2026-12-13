@@ -17,10 +17,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from django.conf import settings
-from .forms import SubjectForm, QuestionForm, PaperForm, BookForm, ProfileForm, GenerateForm, ReviewEditForm, PaperBuildForm, PaperEditForm
+from . import paper_templates
+from .forms import PaperTemplateForm, SubjectForm, QuestionForm, PaperForm, BookForm, ProfileForm, GenerateForm, ReviewEditForm, PaperBuildForm, PaperEditForm
 from .models import Question, Paper, Attempt, Answer, Profile, Chapter, GenerationJob
 from .forms import TeacherForm
-from . import access, qbank, qbank_io, services
+from . import access, aiusage, billing, dashboard as ops, qbank, qbank_io, services
 
 log = logging.getLogger(__name__)
 
@@ -74,6 +75,10 @@ def teachers(request):
     school = access.school_of(request.user)
     form = TeacherForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
+        limit_msg = billing.check_add_teacher(school)
+        if limit_msg:
+            messages.error(request, limit_msg)
+            return redirect("teachers")
         with transaction.atomic():
             user = get_user_model().objects.create_user(
                 form.cleaned_data["username"], password=form.cleaned_data["password"],
@@ -250,7 +255,10 @@ def paper_detail(request, pk):
 
 def _paper_layout(paper):
     from .layout import build_sections, totals
-    sections = build_sections(paper.ordered_questions(), settings.SHORT_LINES_PER_MARK, settings.LONG_LINES_PER_MARK)
+    paper.tpl = tpl = paper_templates.resolve(paper, access.school_of(paper.owner))
+    titles = {"MCQ": tpl["mcq_title"], "SHORT": tpl["short_title"], "LONG": tpl["long_title"]}
+    sections = build_sections(paper.ordered_questions(), settings.SHORT_LINES_PER_MARK, settings.LONG_LINES_PER_MARK,
+                              titles)
     return sections, totals(sections)
 
 
@@ -376,6 +384,10 @@ def book_list(request):
         raise PermissionDenied("Book sirf school admin upload kar sakta hai.")
     form = BookForm(request.POST or None, request.FILES or None, user=request.user) if admin else None
     if request.method == "POST" and form.is_valid():
+        limit_msg = billing.check_add_book(access.school_of(request.user))
+        if limit_msg:
+            messages.error(request, limit_msg)
+            return redirect("book_list")
         b = form.save(commit=False); b.owner = request.user
         b.page_count = form.page_count
         b.save()
@@ -393,14 +405,15 @@ def _jobs_today(user):
 
 def _jobs_left(user):
     """Aaj kitne generation jobs aur ban sakte hain (None = koi had nahi)."""
-    cap = settings.MAX_JOBS_PER_DAY
+    cap = billing.jobs_per_day(access.school_of(user))
     return None if cap <= 0 else max(0, cap - _jobs_today(user))
 
 
 def _book_ctx(book, form, user=None):
     chapters = list(book.chapters.all())
     return {
-        "jobs_left": _jobs_left(user) if user else None, "max_jobs": settings.MAX_JOBS_PER_DAY,
+        "jobs_left": _jobs_left(user) if user else None,
+        "max_jobs": billing.jobs_per_day(access.school_of(user)) if user else settings.MAX_JOBS_PER_DAY,
         "book": book, "form": form, "chapters": chapters, "MAX_Q": settings.MAX_QUESTIONS_PER_JOB,
         "chapter_data": [{"id": c.pk, "start": c.start_page, "end": c.end_page} for c in chapters],
         "selected_ids": {str(i) for i in (form.data.getlist("chapters") if form.is_bound else [])},
@@ -423,9 +436,13 @@ def book_generate(request, pk):
     book = get_object_or_404(access.books_for(request.user), pk=pk)
     form = GenerateForm(request.POST, book=book)
     if _jobs_left(request.user) == 0:
-        messages.error(request, f"Aaj ki had poori ho gayi: ek din mein {settings.MAX_JOBS_PER_DAY} generation requests ho sakti hain. Kal dobara koshish karein.")
+        messages.error(request, f"Aaj ki had poori ho gayi: ek din mein {billing.jobs_per_day(access.school_of(request.user))} generation requests ho sakti hain. Kal dobara koshish karein.")
         return render(request, "quiz/book_detail.html", _book_ctx(book, form, request.user))
     if not form.is_valid():
+        return render(request, "quiz/book_detail.html", _book_ctx(book, form, request.user))
+    quota_msg = billing.check_generate(access.school_of(request.user), form.params.get("total_questions", 0))
+    if quota_msg:
+        messages.error(request, quota_msg)
         return render(request, "quiz/book_detail.html", _book_ctx(book, form, request.user))
     job = GenerationJob.objects.create(owner=request.user, book=book, params=form.params, status=GenerationJob.QUEUED)
     return redirect("job_detail", pk=job.pk)
@@ -439,7 +456,7 @@ def job_detail(request, pk):
              p.get("counts", {}).get(k, 0) * p.get("marks", {}).get(k, 0))
             for k, label in (("MCQ", "MCQ"), ("SHORT", "Short sawal"), ("LONG", "Long sawal"))]
     return render(request, "quiz/job_detail.html", {
-        "job": job, "p": p, "rows": rows, "n_made": job.questions.count(),
+        "job": job, "p": p, "rows": rows, "n_made": job.questions.count(), "ai": aiusage.job_summary(job),
         "n_pending": job.questions.filter(approved=False).count()})
 
 
@@ -749,7 +766,7 @@ def paper_from_job(request, job_pk):
     if not approved:
         messages.warning(request, "Paper ke liye pehle kam az kam ek sawal approve karein.")
         return redirect("job_review", job_pk=job.pk)
-    form = PaperBuildForm(request.POST or None, initial={"title": f"{job.book.title} - Test", "duration_minutes": 60})
+    form = PaperBuildForm(request.POST or None, user=request.user, initial={"title": f"{job.book.title} - Test", "duration_minutes": 60})
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             paper = form.save(commit=False)
@@ -866,3 +883,65 @@ def urdu_font(request):
     resp = FileResponse(open(path, "rb"), content_type="font/ttf")
     resp["Cache-Control"] = "public, max-age=2592000"
     return resp
+
+
+# ---------- subscription plan (Step 29) ----------
+@login_required
+def plan_page(request):
+    """School ka maujooda plan, istemal aur doosre plans (upgrade abhi admin ke zariye; payment Step 30 mein)."""
+    school = access.school_of(request.user)
+    summary = billing.usage_summary(school)
+    plans = list(billing.Plan.objects.filter(is_active=True))
+    return render(request, "quiz/plan.html", {
+        "summary": summary, "plans": plans, "current_code": summary["plan"]["code"],
+        "jobs_left": _jobs_left(request.user),
+        "support_phone": settings.TEACHER_SUPPORT_PHONE, "support_email": settings.TEACHER_SUPPORT_EMAIL})
+
+
+# ---------- AI token aur kharcha (Step 31, sirf school admin) ----------
+@login_required
+@access.admin_required
+def usage_page(request):
+    school = access.school_of(request.user)
+    this_month = aiusage.month_start()
+    return render(request, "quiz/usage.html", {
+        "month": aiusage.summary(school, this_month), "total": aiusage.summary(school),
+        "users": aiusage.by_user(school, this_month), "months": aiusage.by_month(school, 6),
+        "rate": settings.USD_TO_PKR})
+
+
+# ---------- admin dashboard (Step 32, sirf staff) ----------
+@login_required
+def ops_dashboard(request):
+    """Poore platform ke users, istemal aur revenue. Sirf is_staff/superuser."""
+    if not request.user.is_staff:
+        raise PermissionDenied("Yeh page sirf admin (staff) ke liye hai.")
+    return render(request, "quiz/ops_dashboard.html", {**ops.overview(), "rate": settings.USD_TO_PKR})
+
+
+# ---------- paper templates ----------
+@login_required
+def template_list(request, pk=None):
+    """Sab teachers dekh sakte hain; banana/badalna/default sirf school admin."""
+    school = access.school_of(request.user)
+    admin = access.is_school_admin(request.user)
+    item = get_object_or_404(school.paper_templates, pk=pk) if pk else None
+    if request.method == "POST" and not admin:
+        raise PermissionDenied
+    action = request.POST.get("action")
+    if action == "default":
+        key = request.POST.get("key", "")
+        if key in dict(paper_templates.choices(school)):
+            school.default_template = key
+            school.save(update_fields=["default_template"])
+        return redirect("template_list")
+    if action == "delete" and item:
+        item.delete()
+        return redirect("template_list")
+    form = PaperTemplateForm(request.POST or None, instance=item)
+    if request.method == "POST" and form.is_valid():
+        t = form.save(commit=False); t.school = school; t.save()
+        return redirect("template_list")
+    return render(request, "quiz/paper_templates.html", {
+        "form": form, "item": item, "admin": admin, "choices": paper_templates.choices(school),
+        "default": school.default_template or "simple"})

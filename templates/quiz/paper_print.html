@@ -33,6 +33,7 @@ h3{margin:14px 0 6px;border-bottom:1px solid #000;padding-bottom:2px;font-size:1
 {% if prof.logo or prof.institute_name %}<div class="inst">{% if prof.logo %}<img src="{{ prof.logo.url }}" alt="logo">{% endif %}<div>{% if prof.institute_name %}<div class="iname">{{ prof.institute_name }}</div>{% endif %}{% if prof.address or prof.phone %}<div class="isub">{{ prof.address }}{% if prof.address and prof.phone %} · {% endif %}{{ prof.phone }}</div>{% endif %}</div></div>{% endif %}
 
 <div class="ttl">
+{% if paper.tpl.heading %}<div class="exam"><b>{{ paper.tpl.heading }}</b></div>{% endif %}
 {% if paper.exam_name %}<div class="exam">{{ paper.exam_name }}</div>{% endif %}
 <h1>{{ paper.title }}</h1>
 {% if key %}<div class="key">ANSWER KEY</div>{% endif %}
@@ -44,15 +45,15 @@ h3{margin:14px 0 6px;border-bottom:1px solid #000;padding-bottom:2px;font-size:1
 </table>
 
 {% if not key %}
-<div class="stu"><span>Name: <i class="f"></i></span><span>Roll No: <i class="f" style="width:calc(100% - 75px)"></i></span></div>
-<table class="marks">
+{% if paper.tpl.show_student_box %}<div class="stu"><span>Name: <i class="f"></i></span><span>Roll No: <i class="f" style="width:calc(100% - 75px)"></i></span></div>{% endif %}
+{% if paper.tpl.show_marks_table %}<table class="marks">
 <tr><th style="text-align:left">Section</th><th>Questions</th><th>Max marks</th><th>Marks obtained</th></tr>
 {% for sec in sections %}<tr><td class="l">{{ sec.letter }} — {{ sec.title }}</td><td>{{ sec.count }}</td><td>{{ sec.marks_str }}</td><td class="ob"></td></tr>{% endfor %}
 <tr class="tot"><td class="l">Total</td><td>{{ tot.count }}</td><td>{{ tot.marks_str }}</td><td class="ob"></td></tr>
-</table>
+</table>{% endif %}
 {% endif %}
 
-{% if paper.instructions %}<div class="instr"><b>Instructions:</b> {{ paper.instructions }}</div>{% endif %}
+{% firstof paper.instructions paper.tpl.instructions as instr %}{% if instr %}<div class="instr"><b>Instructions:</b> {{ instr }}</div>{% endif %}
 
 {% for sec in sections %}
 <h3 class="sec">Section {{ sec.letter }} — {{ sec.title }}</h3>
@@ -68,5 +69,5 @@ h3{margin:14px 0 6px;border-bottom:1px solid #000;padding-bottom:2px;font-size:1
 {% endfor %}
 
 <div class="end">— END OF PAPER —</div>
-{% if not key %}<div class="sign"><span>Invigilator</span><span>Checked by</span><span>Parent / Guardian</span></div>{% endif %}
+{% if not key and paper.tpl.show_signatures %}<div class="sign"><span>Invigilator</span><span>Checked by</span><span>Parent / Guardian</span></div>{% endif %}
 </body></html>

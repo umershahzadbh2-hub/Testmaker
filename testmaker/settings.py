@@ -169,6 +169,24 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # "gemini" ya "anthropic"; default: jiski key set ho
 AI_PROVIDER = os.environ.get("AI_PROVIDER") or ("gemini" if GEMINI_API_KEY else "anthropic")
 
+# --- AI kharcha (Step 31) ---
+# Qeemat USD per 1 million tokens: (input, output). Yeh andaza hain, apne provider ki asal qeemat .env mein likhein:
+#   AI_PRICE_INPUT_PER_M / AI_PRICE_OUTPUT_PER_M (jo provider chal raha ho uske liye), ya GEMINI_PRICE_IN/OUT, ANTHROPIC_PRICE_IN/OUT
+def _price(name, default):
+    try:
+        return float(os.environ.get(name, default))
+    except ValueError:
+        return float(default)
+
+
+AI_PRICES = {
+    "gemini": (_price("GEMINI_PRICE_IN", os.environ.get("AI_PRICE_INPUT_PER_M", "0.10")),
+               _price("GEMINI_PRICE_OUT", os.environ.get("AI_PRICE_OUTPUT_PER_M", "0.40"))),
+    "anthropic": (_price("ANTHROPIC_PRICE_IN", os.environ.get("AI_PRICE_INPUT_PER_M", "3.00")),
+                  _price("ANTHROPIC_PRICE_OUT", os.environ.get("AI_PRICE_OUTPUT_PER_M", "15.00"))),
+}
+USD_TO_PKR = _price("USD_TO_PKR", "280")           # kharcha rupay mein dikhane ke liye
+
 # print / PDF
 SHORT_LINES_PER_MARK = float(os.environ.get("SHORT_LINES_PER_MARK", "1"))   # short jawab ki lines = marks x yeh
 LONG_LINES_PER_MARK = float(os.environ.get("LONG_LINES_PER_MARK", "2"))     # long jawab ki lines = marks x yeh

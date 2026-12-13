@@ -105,6 +105,7 @@ def build_paper_pdf(paper, prof, teacher_name, sections, tot, key=False):
     opt = ParagraphStyle("op", parent=base, fontSize=10, leading=13)
 
     story = []
+    tpl = paper.tpl
 
     # ---- institute header ----
     head_cells = []
@@ -140,6 +141,8 @@ def build_paper_pdf(paper, prof, teacher_name, sections, tot, key=False):
         story += [line, Spacer(1, 6)]
 
     # ---- title ----
+    if tpl["heading"]:
+        story.append(P(tpl["heading"], exam))
     if paper.exam_name:
         story.append(P(paper.exam_name.upper(), exam))
     story.append(P(paper.title, title))
@@ -162,12 +165,13 @@ def build_paper_pdf(paper, prof, teacher_name, sections, tot, key=False):
                             ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
     story += [it, Spacer(1, 8)]
 
-    if not key:
+    if not key and tpl["show_student_box"]:
         st = Table([[P("Name:", base), "", P("Roll No:", base), ""]],
                    colWidths=[18 * mm, W * 0.5 - 18 * mm - 4 * mm, 22 * mm, W * 0.5 - 22 * mm])
         st.setStyle(TableStyle([("LINEBELOW", (1, 0), (1, 0), 0.6, colors.black),
                                 ("LINEBELOW", (3, 0), (3, 0), 0.6, colors.black), ("VALIGN", (0, 0), (-1, -1), "BOTTOM")]))
         story += [st, Spacer(1, 8)]
+    if not key and tpl["show_marks_table"]:
         rows = [["Section", "Questions", "Max marks", "Marks obtained"]]
         for sec in sections:
             rows.append([f"{sec['letter']} - {sec['title']}", sec["count"], sec["marks_str"], ""])
@@ -180,8 +184,9 @@ def build_paper_pdf(paper, prof, teacher_name, sections, tot, key=False):
             ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
         story += [mt, Spacer(1, 8)]
 
-    if paper.instructions:
-        box = Table([[P("Instructions: " + paper.instructions, small)]], colWidths=[W])
+    instr = paper.instructions or tpl["instructions"]
+    if instr:
+        box = Table([[P("Instructions: " + instr, small)]], colWidths=[W])
         box.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.6, colors.black)]))
         story += [box, Spacer(1, 4)]
 
@@ -217,7 +222,7 @@ def build_paper_pdf(paper, prof, teacher_name, sections, tot, key=False):
 
     story.append(Spacer(1, 8))
     story.append(P("- END OF PAPER -", ParagraphStyle("e", parent=center, fontSize=9, textColor=colors.grey)))
-    if not key:
+    if not key and tpl["show_signatures"]:
         story.append(Spacer(1, 22))
         sg = Table([["Invigilator", "Checked by", "Parent / Guardian"]], colWidths=[W / 3] * 3)
         sg.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.6, colors.black), ("ALIGN", (0, 0), (-1, -1), "CENTER"),

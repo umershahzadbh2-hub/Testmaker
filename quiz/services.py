@@ -7,6 +7,8 @@ from django.db import connections
 from django.utils import timezone
 from pypdf import PdfReader, PdfWriter
 
+from . import aiusage
+
 log = logging.getLogger(__name__)
 
 SYSTEM = """You are an expert exam-paper setter. You write questions ONLY from the book content you are given.
@@ -75,6 +77,8 @@ def _call_anthropic(block, ask, system=None):
     msg = client.messages.create(
         model=settings.ANTHROPIC_MODEL, max_tokens=8000, system=system or SYSTEM,
         messages=[{"role": "user", "content": [part, {"type": "text", "text": ask}]}])
+    u = getattr(msg, "usage", None)
+    aiusage.record("anthropic", settings.ANTHROPIC_MODEL, getattr(u, "input_tokens", 0), getattr(u, "output_tokens", 0))
     return "".join(b.text for b in msg.content if b.type == "text")
 
 
@@ -104,6 +108,9 @@ def _call_gemini(block, ask, system=None):
         if e.code in (400, 401, 403):
             raise AIError(f"Gemini ne request qabool nahi ki (error {e.code}). API key check karein. {detail}")
         raise AIError(f"Gemini error {e.code}. {detail}", retryable=retry)
+    um = res.get("usageMetadata") or {}
+    aiusage.record("gemini", settings.GEMINI_MODEL, um.get("promptTokenCount", 0),
+                   (um.get("candidatesTokenCount") or 0) + (um.get("thoughtsTokenCount") or 0))
     cands = res.get("candidates") or []
     if not cands:
         raise AIError(f"Gemini ne jawab nahi diya: {str(res.get('promptFeedback', ''))[:150]}", retryable=True)
@@ -409,6 +416,17 @@ def _ai_questions(job_id, block, ask):
 
 
 def regenerate_question(q):
+    """Ek sawal ki jagah naya sawal; AI ka kharcha is sawal ke owner ke school ke naam likha jata hai."""
+    from .access import school_of
+    try:
+        school_id = school_of(q.owner).pk
+    except Exception:
+        school_id = None
+    with aiusage.context(school_id=school_id, user_id=q.owner_id, job_id=q.generation_id, kind="regenerate"):
+        return _regenerate_question(q)
+
+
+def _regenerate_question(q):
     """Ek sawal ki jagah naya sawal (isi chapter ke pages se, wohi qisam aur marks). q usi record mein badal jata hai."""
     from .models import Question
     book = q.book
@@ -467,6 +485,19 @@ def _make_ask(need, s, e, title, language, difficulty, avoid=None):
 
 
 def run_generation(job_id):
+    """Job chalao; AI ka kharcha job ke owner ke school ke naam likha jata hai (aiusage)."""
+    from .access import school_of
+    from .models import GenerationJob
+    job = GenerationJob.objects.select_related("owner").filter(pk=job_id).first()
+    try:
+        school_id = school_of(job.owner).pk if job else None
+    except Exception:
+        school_id = None
+    with aiusage.context(school_id=school_id, user_id=job.owner_id if job else None, job_id=job_id, kind="generate"):
+        return _run_generation(job_id)
+
+
+def _run_generation(job_id):
     """Poori job chalao (background thread mein). Har call ke baad job update hoti hai, sawal foran save hote hain."""
     from .models import GenerationJob, Question, Chapter
     job = GenerationJob.objects.select_related("book", "owner").get(pk=job_id)

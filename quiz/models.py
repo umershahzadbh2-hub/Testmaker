@@ -151,6 +151,7 @@ class Paper(models.Model):
     is_online = models.BooleanField("Online test enabled", default=True)
     shuffle = models.BooleanField("Shuffle questions for each student", default=False)
     code = models.CharField(max_length=10, unique=True, default=short_code)
+    template_key = models.CharField(max_length=20, blank=True)
     questions = models.ManyToManyField(Question, blank=True)
     # sawalon ki tarteeb (question ids ki list); khali ho to type phir chapter ke hisaab se
     question_order = models.JSONField(default=list, blank=True)
@@ -238,6 +239,7 @@ class School(models.Model):
     address = models.CharField(max_length=200, blank=True)
     phone = models.CharField(max_length=30, blank=True)
     logo = models.ImageField(upload_to="logos/", blank=True)
+    default_template = models.CharField(max_length=20, blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -281,3 +283,111 @@ class TeacherPushToken(models.Model):
 
     def __str__(self):
         return f"{self.user_id}: ...{self.token[-6:]}"
+
+
+class Plan(models.Model):
+    """Subscription plan (Free, Basic, Pro...). Had ki value 0 ka matlab bila had (jobs_per_day mein khali = settings ki default)."""
+    code = models.SlugField(max_length=30, unique=True)
+    name = models.CharField(max_length=60)
+    description = models.CharField(max_length=200, blank=True)
+    price = models.PositiveIntegerField("Qeemat (PKR)", default=0)
+    period_days = models.PositiveIntegerField("Muddat (din)", default=30)
+    jobs_per_day = models.PositiveIntegerField(
+        "Roz ki generation requests (har user)", null=True, blank=True,
+        help_text="Khali = settings.MAX_JOBS_PER_DAY; 0 = bila had")
+    questions_per_month = models.PositiveIntegerField("Mahine ke AI sawal (poore school ke)", default=0,
+                                                      help_text="0 = bila had")
+    max_teachers = models.PositiveIntegerField("Zyada se zyada teachers", default=0, help_text="0 = bila had")
+    max_books = models.PositiveIntegerField("Zyada se zyada books", default=0, help_text="0 = bila had")
+    is_default = models.BooleanField("Free/default plan", default=False,
+                                     help_text="Jis school ki koi chalti subscription na ho use yeh plan milta hai")
+    is_active = models.BooleanField("Dikhaya jaye", default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "price", "id"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def is_free(self):
+        return self.price == 0
+
+
+class Subscription(models.Model):
+    """School ki plan subscription. Ek waqt mein ek chalti (active aur muddat baqi) subscription maani jati hai."""
+    ACTIVE, EXPIRED, CANCELLED = "active", "expired", "cancelled"
+    STATUS = [(ACTIVE, "Active"), (EXPIRED, "Expired"), (CANCELLED, "Cancelled")]
+    SRC_ADMIN, SRC_PAYMENT, SRC_TRIAL = "admin", "payment", "trial"
+    SOURCES = [(SRC_ADMIN, "Admin ne lagaya"), (SRC_PAYMENT, "Payment"), (SRC_TRIAL, "Trial")]
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="subscriptions")
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="subscriptions")
+    status = models.CharField(max_length=10, choices=STATUS, default=ACTIVE)
+    source = models.CharField(max_length=10, choices=SOURCES, default=SRC_ADMIN)
+    starts = models.DateTimeField(default=timezone.now)
+    expires = models.DateTimeField(null=True, blank=True, help_text="Khali = kabhi khatam nahi")
+    note = models.CharField(max_length=200, blank=True)
+    amount_pkr = models.PositiveIntegerField("Wasool rakam (PKR)", default=0,
+                                             help_text="Is subscription par asal mein kitni rakam mili (trial = 0). Revenue isi se banta hai.")
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-starts", "-id"]
+
+    def __str__(self):
+        return f"{self.school} - {self.plan} ({self.status})"
+
+    @property
+    def is_current(self):
+        now = timezone.now()
+        return self.status == self.ACTIVE and self.starts <= now and (self.expires is None or self.expires > now)
+
+
+class AIUsage(models.Model):
+    """AI ki har kamyab call ka hisaab: kis school/user/job ne kitne token aur kitna kharcha (Step 31).
+    Kharcha call ke waqt ki qeemat se likha jata hai, is liye baad mein qeemat badalne se purana hisaab nahi badalta."""
+    GENERATE, REGENERATE = "generate", "regenerate"
+    KINDS = [(GENERATE, "Generate"), (REGENERATE, "Regenerate")]
+    school = models.ForeignKey(School, null=True, blank=True, on_delete=models.CASCADE, related_name="ai_usage")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="+")
+    job = models.ForeignKey(GenerationJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="ai_usage")
+    kind = models.CharField(max_length=10, choices=KINDS, default=GENERATE)
+    provider = models.CharField(max_length=12)
+    model = models.CharField(max_length=80, blank=True)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        indexes = [models.Index(fields=["school", "created"], name="quiz_aiusage_school_created")]
+
+    def __str__(self):
+        return f"{self.provider} {self.input_tokens}+{self.output_tokens} tokens"
+
+    @property
+    def total_tokens(self):
+        return self.input_tokens + self.output_tokens
+
+
+class PaperTemplate(models.Model):
+    """School ka apna paper template (board/school ke hisaab se header, section names, hissay)."""
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="paper_templates")
+    name = models.CharField("Template ka naam", max_length=80)
+    heading = models.CharField("Header line (board / session)", max_length=150, blank=True)
+    mcq_title = models.CharField("MCQ section ka naam", max_length=60, blank=True)
+    short_title = models.CharField("Short section ka naam", max_length=60, blank=True)
+    long_title = models.CharField("Long section ka naam", max_length=60, blank=True)
+    instructions = models.TextField("Default instructions", blank=True)
+    show_student_box = models.BooleanField("Name / Roll No", default=True)
+    show_marks_table = models.BooleanField("Marks table", default=True)
+    show_signatures = models.BooleanField("Signatures", default=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+
+    def __str__(self):
+        return self.name

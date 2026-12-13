@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% block title %}Admin dashboard{% endblock %}{% block content %}
+<h1>📈 Admin dashboard</h1>
+
+<h2>👥 Users</h2>
+<div class="grid">
+<div class="card stat"><b>{{ users.users }}</b>Kul users<span class="mut" style="display:block;font-size:.8rem">{{ users.users_active_account }} active accounts</span></div>
+<div class="card stat"><b>{{ users.schools }}</b>Schools<span class="mut" style="display:block;font-size:.8rem">{{ users.new_schools_month }} naye is mahine</span></div>
+<div class="card stat"><b>{{ users.school_admins }} / {{ users.teachers }}</b>Admins / Teachers</div>
+<div class="card stat"><b>{{ users.new_users_month }}</b>Naye users (is mahine)<span class="mut" style="display:block;font-size:.8rem">{{ users.new_users_7d }} pichle 7 din mein</span></div>
+<div class="card stat"><b>{{ users.active_users_30d }}</b>Active users (30 din)<span class="mut" style="display:block;font-size:.8rem">jis ne job ya paper banaya</span></div>
+</div>
+
+<h2>⚙️ Istemal (is mahine)</h2>
+<div class="grid">
+<div class="card stat"><b>{{ usage.jobs_month }}</b>Generation jobs<span class="mut" style="display:block;font-size:.8rem">{{ usage.jobs_done }} done · {{ usage.jobs_failed }} failed</span></div>
+<div class="card stat"><b>{{ usage.questions_month }}</b>AI sawal bane</div>
+<div class="card stat"><b>{{ usage.papers_month }}</b>Papers bane</div>
+<div class="card stat"><b>{{ usage.ai.calls }}</b>AI calls<span class="mut" style="display:block;font-size:.8rem">{{ usage.ai.total_tokens }} tokens</span></div>
+<div class="card stat"><b>Rs. {{ usage.ai.cost_pkr }}</b>AI kharcha<span class="mut" style="display:block;font-size:.8rem">${{ usage.ai.cost_usd|floatformat:4 }}</span></div>
+</div>
+<div class="card"><h2>AI kharcha: top schools (is mahine)</h2>
+<table><tr><th>School</th><th>Calls</th><th>Tokens</th><th>Kharcha</th></tr>
+{% for s in usage.top_schools %}<tr><td>{{ s.school }}</td><td>{{ s.calls }}</td><td>{{ s.tokens }}</td><td>Rs. {{ s.cost_pkr }}</td></tr>
+{% empty %}<tr><td colspan="4" class="mut">Is mahine abhi koi AI call nahi hui.</td></tr>{% endfor %}
+</table></div>
+
+<h2>💰 Revenue</h2>
+<div class="grid">
+<div class="card stat"><b>Rs. {{ revenue.month_revenue }}</b>Is mahine ki wasooli</div>
+<div class="card stat"><b>Rs. {{ revenue.mrr }}</b>MRR (andaza)<span class="mut" style="display:block;font-size:.8rem">{{ revenue.paying_schools }} paying school{{ revenue.paying_schools|pluralize }}</span></div>
+<div class="card stat"><b>Rs. {{ revenue.total_revenue }}</b>Kul wasooli</div>
+<div class="card stat"><b>Rs. {{ revenue.margin_pkr }}</b>Bachat (is mahine)<span class="mut" style="display:block;font-size:.8rem">wasooli - AI kharcha Rs. {{ revenue.ai_cost_pkr }}</span></div>
+</div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+<div class="card"><h2>Pichle 6 mahine</h2>
+<table><tr><th>Mahina</th><th>Subscriptions</th><th>Wasooli</th></tr>
+{% for m in revenue.months %}<tr><td>{{ m.label }}</td><td>{{ m.count }}</td><td>Rs. {{ m.revenue }}</td></tr>{% endfor %}
+</table></div>
+<div class="card"><h2>Schools plan ke hisaab se</h2>
+<table><tr><th>Plan</th><th>Schools</th></tr>
+{% for name, n in revenue.plans %}<tr><td>{{ name }}</td><td>{{ n }}</td></tr>{% endfor %}
+</table></div>
+</div>
+<div class="card"><h2>Jaldi khatam hone wali subscriptions (7 din)</h2>
+<table><tr><th>School</th><th>Plan</th><th>Khatam</th></tr>
+{% for r in revenue.expiring_soon %}<tr><td>{{ r.school }}</td><td>{{ r.plan }}</td><td>{{ r.expires|date:"d M Y, H:i" }}</td></tr>
+{% empty %}<tr><td colspan="3" class="mut">Koi nahi.</td></tr>{% endfor %}
+</table>
+<p class="help">Wasooli Subscription ki "Wasool rakam" se banti hai. Plan lagane ka kaam <a href="/admin/quiz/subscription/">Django admin</a> se hota hai. AI kharcha andaza hai (1 USD = Rs. {{ rate }}).</p></div>
+{% endblock %}

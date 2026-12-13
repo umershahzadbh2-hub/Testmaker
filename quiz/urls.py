@@ -11,6 +11,9 @@ urlpatterns = [
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 
     path("profile/", v.profile_edit, name="profile"),
+    path("plan/", v.plan_page, name="plan"),
+    path("usage/", v.usage_page, name="usage"),
+    path("ops/", v.ops_dashboard, name="ops_dashboard"),
     path("teachers/", v.teachers, name="teachers"),
     path("teachers/<int:pk>/toggle/", v.teacher_toggle, name="teacher_toggle"),
     path("subjects/", v.subjects, name="subjects"),
@@ -48,6 +51,8 @@ urlpatterns = [
     path("books/<int:pk>/delete/", v.book_delete, name="book_delete"),
     path("questions/<int:pk>/approve/", v.question_approve, name="question_approve"),
 
+    path("paper-templates/", v.template_list, name="template_list"),
+    path("paper-templates/<int:pk>/", v.template_list, name="template_edit"),
     path("papers/", v.paper_list, name="paper_list"),
     path("papers/new/", v.paper_create, name="paper_create"),
     path("papers/<int:pk>/", v.paper_detail, name="paper_detail"),
@@ -70,6 +75,8 @@ urlpatterns = [
     path("api/teacher/app-info/", api.app_info, name="api_teacher_app_info"),
     path("api/teacher/push-token/", api.push_token, name="api_teacher_push_token"),
     path("api/teacher/teachers/", api.teachers_api, name="api_teacher_teachers"),
+    path("api/teacher/plan/", api.plan_api, name="api_teacher_plan"),
+    path("api/teacher/usage/", api.usage_api, name="api_teacher_usage"),
     path("api/teacher/teachers/<int:pk>/toggle/", api.teacher_toggle_api, name="api_teacher_teacher_toggle"),
     path("api/teacher/school/", api.school_api, name="api_teacher_school"),
     path("api/teacher/profile/", api.profile_api, name="api_teacher_profile"),

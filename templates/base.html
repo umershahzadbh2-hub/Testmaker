@@ -48,7 +48,7 @@ ul.chk{list-style:none;padding:0;max-height:300px;overflow:auto}ul.chk li{paddin
 <nav>
 <a href="{% url 'dashboard' %}" class="brand">🏠 Home</a>
 <input type="checkbox" id="navtoggle"><label for="navtoggle" class="burger" aria-label="Menu">☰</label>
-<div class="links"><a href="{% url 'book_list' %}">📚 Books</a><a href="{% url 'question_list' %}">Questions</a><a href="{% url 'paper_list' %}">Papers</a><a href="{% url 'subjects' %}">Subjects</a>{% if is_school_admin %}<a href="{% url 'teachers' %}">Teachers</a>{% endif %}
+<div class="links"><a href="{% url 'book_list' %}">📚 Books</a><a href="{% url 'question_list' %}">Questions</a><a href="{% url 'paper_list' %}">Papers</a><a href="{% url 'subjects' %}">Subjects</a><a href="{% url 'template_list' %}">Templates</a>{% if is_school_admin %}<a href="{% url 'teachers' %}">Teachers</a><a href="{% url 'plan' %}">💳 Plan</a><a href="{% url 'usage' %}">📊 AI Usage</a>{% endif %}{% if user.is_staff %}<a href="{% url 'ops_dashboard' %}">📈 Admin</a>{% endif %}
 <span class="sp"></span>
 <a href="{% url 'profile' %}" style="display:flex;align-items:center;gap:8px">{% if profile and profile.logo %}<img src="{{ profile.logo.url }}" alt="" style="height:26px;width:26px;object-fit:contain;background:#fff;border-radius:6px">{% endif %}{{ profile.institute_name|default:user.first_name|default:user.username }}</a>
 <form class="inline" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn sec" style="color:#fff;border-color:#fff">Logout</button></form>

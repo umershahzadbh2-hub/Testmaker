@@ -27,7 +27,7 @@ def answer_lines(code, marks, short_per_mark=1, long_per_mark=2):
     return max(2, min(12, round(float(marks) * short_per_mark)))
 
 
-def build_sections(questions, short_per_mark=1, long_per_mark=2):
+def build_sections(questions, short_per_mark=1, long_per_mark=2, titles=None):
     """questions: tarteeb se sawal (qtype, marks, text, options, correct, answer_note wale objects).
     Return: [{code, letter, title, qno, instruction, rule, count, marks, mixed, key_row, items:[...]}]
     Section ka Q number sirf maujood sections ko milta hai (Q.1, Q.2, ...)."""
@@ -38,6 +38,7 @@ def build_sections(questions, short_per_mark=1, long_per_mark=2):
             continue
         letter, title, instr = SECTION_DEF[code]
         qno = len(out) + 1
+        title = (titles or {}).get(code) or title
         marks = [q.marks for q in qs]
         total = sum(marks)
         mixed = len({float(m) for m in marks}) > 1

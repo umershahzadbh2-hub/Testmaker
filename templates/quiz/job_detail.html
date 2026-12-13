@@ -26,6 +26,7 @@
 {% endif %}</div></div>
 {% endif %}
 
+{% if ai.calls %}<p class="mut">🤖 AI: {{ ai.calls }} call{{ ai.calls|pluralize }} · {{ ai.total_tokens }} tokens · Rs. {{ ai.cost_pkr }} (${{ ai.cost_usd|floatformat:4 }})</p>{% endif %}
 <div class="card"><h2>Aap ne kya chuna</h2>
 <table><tr><th>Qisam</th><th>Kitne</th><th>Har ek ke number</th><th>Kul</th></tr>
 {% for label,n,m,tot in rows %}<tr><td>{{ label }}</td><td>{{ n }}</td><td>{% if n %}{{ m }}{% else %}-{% endif %}</td><td>{{ tot }}</td></tr>{% endfor %}

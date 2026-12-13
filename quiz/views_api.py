@@ -53,7 +53,7 @@ from django.utils.text import slugify
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.csrf import csrf_exempt
 
-from . import access, qbank, qbank_io, services, teacher_push
+from . import access, aiusage, billing, qbank, qbank_io, services, teacher_push
 from . import views as web            # _jobs_left aur LIST_PER_PAGE web ke saath ek hi rahein
 from .forms import (BookForm, GenerateForm, PaperBuildForm, PaperEditForm, PaperForm, ProfileForm, QuestionForm,
                     ReviewEditForm, SubjectForm, TeacherForm)
@@ -441,7 +441,7 @@ def dashboard(request):
         papers=access.papers_for(u).count(),
         running_jobs=[job_brief(j) for j in running],
         jobs_left=web._jobs_left(u),                          # None = koi had nahi
-        max_jobs_per_day=settings.MAX_JOBS_PER_DAY,
+        max_jobs_per_day=billing.jobs_per_day(access.school_of(u)),
         recent_papers=[{"id": p.pk, "title": p.title, "subject": p.subject.name,
                         "class_name": p.class_name, "created": _iso(p.created)} for p in recent],
     )
@@ -482,6 +482,9 @@ def books(request):
         form = BookForm(request.POST, request.FILES, user=u)
         if not form.is_valid():
             raise _form_error(form)
+        limit_msg = billing.check_add_book(access.school_of(u))
+        if limit_msg:
+            raise ApiError(limit_msg, 403, code="plan_limit")
         b = form.save(commit=False)
         b.owner = u
         b.page_count = form.page_count
@@ -520,7 +523,7 @@ def book_detail(request, pk):
     d["n_approved"] = access.questions_for(u).filter(book=book, approved=True).count()
     d["n_pending"] = access.editable_questions(u).filter(book=book, approved=False).count()
     d["jobs"] = [job_brief(services_refresh(j)) for j in access.jobs_for(u).filter(book=book).select_related("book")[:5]]
-    return _ok(book=d, jobs_left=web._jobs_left(u), max_jobs_per_day=settings.MAX_JOBS_PER_DAY)
+    return _ok(book=d, jobs_left=web._jobs_left(u), max_jobs_per_day=billing.jobs_per_day(access.school_of(u)))
 
 
 def _iter_part(fh, start, length, chunk=64 * 1024):
@@ -795,10 +798,14 @@ def book_generate(request, pk):
     form = GenerateForm(data, book=book)
     with _QUOTA_LOCK:
         if web._jobs_left(u) == 0:
-            raise ApiError(f"Aaj ki had poori ho gayi: ek din mein {settings.MAX_JOBS_PER_DAY} generation requests "
+            raise ApiError(f"Aaj ki had poori ho gayi: ek din mein {billing.jobs_per_day(access.school_of(u))} generation requests "
                            "ho sakti hain. Kal dobara koshish karein.", 429, code="daily_limit", jobs_left=0)
         if not form.is_valid():
             raise _generate_error(form)
+        quota_msg = billing.check_generate(access.school_of(u), form.params.get("total_questions", 0))
+        if quota_msg:
+            raise ApiError(quota_msg, 429, code="quota_exceeded",
+                           questions_left=billing.questions_left(access.school_of(u)))
         since = timezone.now() - timedelta(seconds=JOB_DEDUP_SECONDS)
         for j in GenerationJob.objects.filter(owner=u, book=book, created__gte=since, status__in=[
                 GenerationJob.QUEUED, GenerationJob.RUNNING]).select_related("book", "owner"):
@@ -830,7 +837,7 @@ def jobs(request):
     page = Paginator(qs, JOBS_PER_PAGE).get_page(request.GET.get("page"))
     items = [job_json(services.refresh_job_state(j)) for j in page.object_list]
     return _ok(jobs=items, page=page.number, pages=page.paginator.num_pages, total=page.paginator.count,
-               jobs_left=web._jobs_left(u), max_jobs_per_day=settings.MAX_JOBS_PER_DAY)
+               jobs_left=web._jobs_left(u), max_jobs_per_day=billing.jobs_per_day(access.school_of(u)))
 
 
 def _my_job(request, pk):
@@ -1410,7 +1417,7 @@ def job_paper(request, pk):
                  if data.get(k) is not None}
     form_data.setdefault("title", f"{job.book.title} - Test")
     form_data.setdefault("duration_minutes", "60")
-    form = PaperBuildForm(form_data)
+    form = PaperBuildForm(form_data, user=request.user)
     if not form.is_valid():
         raise _paper_error(form)
     with transaction.atomic():
@@ -1743,6 +1750,9 @@ def teachers_api(request):
         form = TeacherForm(_data(request))
         if not form.is_valid():
             raise _form_error(form)
+        limit_msg = billing.check_add_teacher(request.school)
+        if limit_msg:
+            raise ApiError(limit_msg, 403, code="plan_limit")
         with transaction.atomic():
             user = get_user_model().objects.create_user(
                 form.cleaned_data["username"], password=form.cleaned_data["password"],
@@ -1920,3 +1930,39 @@ def app_info(request):
             "email": str(getattr(settings, "TEACHER_SUPPORT_EMAIL", "") or "").strip()[:120],
         },
     )
+
+
+def _plan_json(summary):
+    exp = summary["expires"]
+    return {**{k: summary[k] for k in ("plan", "limits", "usage")}, "expires": _iso(exp) if exp else None,
+            "questions_left": None if summary["limits"]["questions_per_month"] <= 0
+            else max(0, summary["limits"]["questions_per_month"] - summary["usage"]["questions_this_month"])}
+
+
+@teacher_api("GET")
+def plan_api(request):
+    """GET api/teacher/plan/: school ka plan, hadein, is mahine ka istemal aur dastiyab plans."""
+    summary = billing.usage_summary(request.school)
+    plans = [{"code": p.code, "name": p.name, "description": p.description, "price": p.price,
+              "period_days": p.period_days, "jobs_per_day": settings.MAX_JOBS_PER_DAY if p.jobs_per_day is None else p.jobs_per_day,
+              "questions_per_month": p.questions_per_month, "max_teachers": p.max_teachers, "max_books": p.max_books}
+             for p in billing.Plan.objects.filter(is_active=True)]
+    return _ok(**_plan_json(summary), plans=plans, jobs_left=web._jobs_left(request.user))
+
+
+def _usage_json(t):
+    return {"calls": t["calls"], "input_tokens": t["input_tokens"], "output_tokens": t["output_tokens"],
+            "total_tokens": t["total_tokens"], "cost_usd": float(t["cost_usd"]), "cost_pkr": float(t["cost_pkr"])}
+
+
+@teacher_api("GET", admin=True)
+def usage_api(request):
+    """GET api/teacher/usage/ (sirf school admin): is mahine aur kul AI token/kharcha, user-wise aur mahine-wise."""
+    school = request.school
+    start = aiusage.month_start()
+    return _ok(
+        month=_usage_json(aiusage.summary(school, start)), total=_usage_json(aiusage.summary(school)),
+        users=[{"username": r["username"], "calls": r["calls"], "tokens": r["tokens"],
+                "cost_usd": float(r["cost_usd"]), "cost_pkr": float(r["cost_pkr"])} for r in aiusage.by_user(school, start)],
+        months=[{"label": m["label"], **_usage_json(m)} for m in aiusage.by_month(school, 6)],
+        usd_to_pkr=settings.USD_TO_PKR)
