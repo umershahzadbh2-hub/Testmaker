@@ -6,6 +6,7 @@ Teesra argument na ho to push (Firebase) shamil nahi hoti: app phir bhi banti au
 Workflow (aur local build) yahi chalata hai, taake android/ folder repo mein na rakhna pare.
 """
 import json
+import os
 import re
 import shutil
 import sys
@@ -44,6 +45,26 @@ def patch_gradle_extras(root):
     if n1 == 0:
         print("WARNING: minSdk nahi mila, jaisa hai waisa chhoda")
     g.write_text(t, encoding="utf-8")
+
+
+def set_compile_sdk(root, value):
+    """COMPILE_SDK environment set ho (jaise 36 ya 37) to compileSdk ko wahi kar do.
+    Kuch libraries naya compileSdk maangti hain (Gradle error: 'Update this project to use a newer compileSdk')."""
+    value = (value or "").strip()
+    if not value:
+        return
+    if not re.fullmatch(r"\d{2}", value):
+        fail(f"COMPILE_SDK sirf do ankon ka number ho (jaise 36), mila: {value!r}")
+    g = _app_gradle(root)
+    t = g.read_text(encoding="utf-8")
+    t, n = re.subn(r"compileSdk\s*=\s*[^\n]+", f"compileSdk = {value}", t, count=1)
+    if n == 0:
+        t, n = re.subn(r"compileSdkVersion\s+[^\n]+", f"compileSdkVersion {value}", t, count=1)
+    if n == 0:
+        print("WARNING: compileSdk wali line nahi mili, COMPILE_SDK lagu nahi hua")
+        return
+    g.write_text(t, encoding="utf-8")
+    print(f"compileSdk = {value} laga diya")
 
 
 def add_google_services(root, app_id, gs_path):
@@ -137,6 +158,7 @@ def main():
     if not done:
         fail("gradle mein applicationId nahi mila")
     patch_gradle_extras(root)
+    set_compile_sdk(root, os.environ.get("COMPILE_SDK"))
     if gs_path is not None:
         add_google_services(root, app_id, gs_path)
     print(f"OK: id={app_id} naam={app_name} push={'on' if gs_path else 'off'}")

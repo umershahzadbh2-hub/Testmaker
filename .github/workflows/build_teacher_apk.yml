@@ -2,6 +2,12 @@ name: Build Teacher APK
 
 on:
   workflow_dispatch:
+    inputs:
+      compile_sdk:
+        description: "Sirf agar build 'newer compileSdk' ka error de: yahan 36 ya 37 likhein. Warna khali chhodein."
+        required: false
+        default: ""
+        type: string
   push:
     paths:
       - "teacher_app/**"
@@ -48,6 +54,7 @@ jobs:
         env:
           # Firebase > Project settings > Android app > google-services.json ka poora matn. Na ho to app bina push ke banti hai.
           GOOGLE_SERVICES_JSON_TEACHER: ${{ secrets.GOOGLE_SERVICES_JSON_TEACHER }}
+          COMPILE_SDK: ${{ inputs.compile_sdk }}
         run: |
           GS_ARG=""
           if [ -n "$GOOGLE_SERVICES_JSON_TEACHER" ]; then
@@ -75,7 +82,21 @@ jobs:
 
       - name: APK build
         working-directory: build_app
-        run: flutter build apk --release --dart-define=API_BASE="$API_BASE"
+        run: |
+          set -o pipefail
+          flutter build apk --release --dart-define=API_BASE="$API_BASE" 2>&1 | tee ../build.log
+
+      - name: Build fail hua to wajah Summary mein
+        if: failure()
+        run: |
+          {
+            echo "## APK build fail: kaam ki lines"
+            echo '```'
+            grep -E "Dependency '|requires libraries|currently compiled|Recommended action|Execution failed|What went wrong|error:|Error:" build.log | head -40 || true
+            echo '```'
+            echo
+            echo "'compileSdk' ka error ho to: Actions > Build Teacher APK > Run workflow mein compile_sdk ke khane mein 36 (phir 37) likh kar dobara chalayen."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: APK ka size
         run: ls -lh build_app/build/app/outputs/flutter-apk/

@@ -324,3 +324,15 @@ Yeh workflow kya karti hai:
   qeemat kabhi nahi). Log ki lines Summary mein nahi chhapti, is liye
   kuch private nahi nikalta. Job is wajah se kabhi fail nahi hoti.
   Summary ek hi page par hai: Actions > run > upar "Summary".
+
+==========================================================
+ APK BUILD: "NEWER compileSdk" ERROR
+==========================================================
+  Agar Build Teacher APK Gradle par fail ho aur likha ho "Update this
+  project to use a newer compileSdk":
+    1. Run ka SUMMARY page kholein: wahan fail hone ki kaam ki lines
+       (kaun si library kya maangti hai) khud likhi hoti hain.
+    2. Actions > Build Teacher APK > Run workflow > compile_sdk mein
+       36 likh kar chalayen. Phir bhi fail ho to 37 likhein.
+    3. Jo number chal jaye, wahi theek hai (pata chal jaye to mujhe batayen,
+       taake wo workflow mein pakka kar dun).
