@@ -107,7 +107,10 @@ class PrintLinkTests(PrintBase):
         self.sana.set_password("Another-Pass-9!")
         self.sana.save()
         self.assertEqual(self.client.get(url).status_code, 403)
-        url2 = self.page_url(self.t2)
+        pk2 = self.paper(self.t2, [self.q2.pk])             # rida ka apna paper (doosre ka paper uska link nahi deta)
+        r2 = self.link(self.t2, pk=pk2)
+        self.assertEqual(r2.status_code, 200, r2.content)
+        url2 = r2.json()["url"]
         rida = get_user_model().objects.get(username="rida")
         rida.is_active = False
         rida.save()

@@ -1300,9 +1300,10 @@ def papers(request):
         ids = _int_list(data.get("question_ids"), "Sawalon")
         chosen = []
         if ids:
-            chosen = list(access.questions_for(u).filter(approved=True, pk__in=ids))
-            if len(chosen) != len(ids):
+            found = {q.pk: q for q in access.questions_for(u).filter(approved=True, pk__in=ids)}
+            if len(found) != len(set(ids)):
                 raise ApiError("Kuch sawal nahi mile ya approved nahi hain. " + MSG_ONLY_APPROVED, 400)
+            chosen = [found[i] for i in dict.fromkeys(ids)]      # bheje gaye ids ki tarteeb barqarar
         form_data = {k: ("" if data.get(k) is None else str(data.get(k)))
                      for k in ("title", "exam_name", "subject", "class_name", "exam_date", "instructions", "random_count")
                      if k in data}
