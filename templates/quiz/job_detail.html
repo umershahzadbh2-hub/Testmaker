@@ -1,0 +1,56 @@
+{% extends "base.html" %}{% block title %}Request #{{ job.pk }}{% endblock %}{% block content %}
+<p><a href="{% url 'book_detail' job.book.pk %}">&larr; {{ job.book.title }}</a></p>
+<h1>Sawal banane ki request #{{ job.pk }}</h1>
+<p class="mut">{{ job.created|date:"d M Y, H:i" }} · Status: <b id="st">{{ job.get_status_display }}</b></p>
+
+{% if job.status == 'queued' %}
+<div class="card">
+<form method="post" action="{% url 'job_start' job.pk %}">{% csrf_token %}<button class="btn">▶ Start</button></form>
+<form class="inline" method="post" action="{% url 'job_cancel' job.pk %}" onsubmit="return confirm('Kaam cancel karein?')">{% csrf_token %}<button class="btn sec">Cancel</button></form>
+<p class="help">Start dabane par AI sawal banana shuru karega. Yeh page band karne par bhi kaam jari rehta hai.</p></div>
+{% else %}
+<div class="card" id="box">
+<div style="background:var(--bd);border-radius:8px;overflow:hidden;height:22px"><div id="bar" style="height:100%;width:{{ job.percent }}%;background:{% if job.status == 'failed' %}var(--bad){% elif job.status == 'done' %}var(--ok){% else %}var(--pri){% endif %};transition:width .4s"></div></div>
+<p><b id="pct">{{ job.percent }}%</b> <span class="mut">(<span id="cnt">{{ job.done_steps }}/{{ job.total_steps }}</span> steps) · <span id="made">{{ n_made }}</span> sawal ban chuke</span></p>
+<p id="msg">{{ job.message }}</p>
+<div id="acts">
+{% if job.status == 'running' %}
+<form method="post" action="{% url 'job_cancel' job.pk %}" onsubmit="return confirm('Kaam cancel karein? Ab tak bane sawal review mein mil jayenge.')">{% csrf_token %}<button class="btn red">⏹ Cancel</button></form>
+{% elif job.status == 'done' %}
+<a class="btn" href="{% url 'job_review' job.pk %}">Review karein ({{ n_pending }} pending)</a>
+<a class="btn sec" href="{% url 'job_paper' job.pk %}">📄 Paper banayein</a>
+{% else %}
+{% if n_made %}<a class="btn sec" href="{% url 'job_review' job.pk %}">Ban chuke sawal dekhein ({{ n_pending }})</a>{% endif %}
+<form class="inline" method="post" action="{% url 'job_start' job.pk %}">{% csrf_token %}<button class="btn">🔁 Dobara koshish (Retry)</button></form>
+<p class="help">Retry par jo sawal ban chuke hain woh dobara nahi banenge, sirf baqi banenge.</p>
+{% endif %}</div></div>
+{% endif %}
+
+<div class="card"><h2>Aap ne kya chuna</h2>
+<table><tr><th>Qisam</th><th>Kitne</th><th>Har ek ke number</th><th>Kul</th></tr>
+{% for label,n,m,tot in rows %}<tr><td>{{ label }}</td><td>{{ n }}</td><td>{% if n %}{{ m }}{% else %}-{% endif %}</td><td>{{ tot }}</td></tr>{% endfor %}
+<tr><th>Total</th><th>{{ p.total_questions }}</th><th></th><th>{{ p.total_marks }}</th></tr></table>
+<p class="mut">Zaban: {{ p.language }} · Difficulty: {{ p.difficulty }} · Pages: {{ p.total_pages }}</p></div>
+
+<div class="card"><h2>Kitab ka hissa</h2>
+{% for r in p.ranges %}<p>{{ forloop.counter }}. {{ r.title }} <span class="mut">(pages {{ r.start }}-{{ r.end }})</span></p>{% endfor %}</div>
+
+{% if job.status == 'running' %}
+<script>
+(function(){
+  var url="{% url 'job_status' job.pk %}";
+  function $(i){return document.getElementById(i)}
+  function tick(){
+    fetch(url,{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.json()}).then(function(d){
+      $("bar").style.width=d.percent+"%";$("pct").textContent=d.percent+"%";
+      $("cnt").textContent=d.done+"/"+d.total;$("made").textContent=d.made;$("msg").textContent=d.message;
+      if(d.status==="done"){window.location=d.review_url;return}
+      if(!d.active){window.location.reload();return}
+      setTimeout(tick,3000);
+    }).catch(function(){$("msg").textContent="Internet ka masla, dobara koshish ho rahi hai... (kaam server par jari hai)";setTimeout(tick,5000)});
+  }
+  setTimeout(tick,3000);
+})();
+</script>
+{% endif %}
+{% endblock %}

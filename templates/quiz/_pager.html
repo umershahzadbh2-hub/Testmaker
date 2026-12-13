@@ -1,0 +1,4 @@
+{% if page.paginator.num_pages > 1 %}<p style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+{% if page.has_previous %}<a class="btn sec" href="?{{ keep }}{% if keep %}&{% endif %}page={{ page.previous_page_number }}">&larr; Pehla</a>{% else %}<span></span>{% endif %}
+<span class="mut">Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="btn sec" href="?{{ keep }}{% if keep %}&{% endif %}page={{ page.next_page_number }}">Agla &rarr;</a>{% else %}<span></span>{% endif %}</p>{% endif %}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Test Maker{% endblock %}</title>
+<style>
+@font-face{font-family:'UrduNastaleeq';src:url('/fonts/urdu.ttf') format('truetype');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+:root{--bg:#f5f6fa;--card:#fff;--ink:#1f2430;--mut:#6b7280;--pri:#4f46e5;--link:#4338ca;--ok:#16a34a;--bad:#dc2626;--bd:#e5e7eb}
+@media(prefers-color-scheme:dark){:root{--bg:#12141a;--card:#1c1f28;--ink:#e8eaf0;--mut:#9aa1b0;--bd:#2d3240;--link:#a5b4fc;--okt:#4ade80}}
+a{color:var(--link)}a:visited{color:var(--link)}
+*{box-sizing:border-box}body{margin:0;font-family:'UrduNastaleeq',system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+nav{background:var(--pri);padding:10px 16px;display:flex;gap:14px;align-items:center;justify-content:space-between}
+nav a,nav a:visited{color:#fff;text-decoration:none;font-weight:500}
+nav .links{display:flex;gap:14px;align-items:center;flex:1}nav .sp{flex:1}
+nav .burger{display:none;color:#fff;font-size:1.6rem;line-height:1;cursor:pointer;padding:2px 6px;margin-left:auto;user-select:none}
+#navtoggle{display:none}
+@media(max-width:700px){
+nav{flex-wrap:wrap}nav .burger{display:block}
+nav .links{display:none;flex-basis:100%;flex-direction:column;align-items:stretch;gap:0;order:3}
+#navtoggle:checked~.links{display:flex}
+nav .links>a,nav .links form{padding:12px 4px;border-top:1px solid rgba(255,255,255,.25)}
+nav .links .sp{display:none}
+nav .links form .btn{width:100%}
+}
+main{max-width:900px;margin:18px auto;padding:0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+h1{font-size:1.4rem;margin:.2em 0 .6em}h2{font-size:1.1rem}
+.btn{display:inline-block;background:var(--pri);color:#fff;border:0;border-radius:8px;padding:8px 14px;text-decoration:none;cursor:pointer;font-size:.95rem}
+.btn.sec{background:transparent;color:var(--link);border:1px solid var(--link)}.btn.red{background:var(--bad)}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+input[type=checkbox],input[type=radio]{width:auto}
+label{display:block;margin:10px 0 3px;font-weight:500}.help,.mut{color:var(--mut);font-size:.85rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{text-align:center}.stat b{font-size:1.8rem;display:block;color:var(--link)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+img{max-width:100%}
+.msg{padding:10px;border-radius:8px;background:#e0e7ff;color:#1e1b4b;margin-bottom:10px}
+.errorlist{color:var(--bad);list-style:none;padding:0;margin:4px 0}
+.opt{display:block;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;margin:6px 0;cursor:pointer}
+.good{color:var(--okt,var(--ok))}.wrong{color:var(--bad)}
+form.inline{display:inline}
+ul.chk{list-style:none;padding:0;max-height:300px;overflow:auto}ul.chk li{padding:4px 0}ul.chk label{display:flex;gap:8px;font-weight:400;margin:0}
+</style>
+</head>
+<body>
+{% if user.is_authenticated and not hide_nav %}
+<nav>
+<a href="{% url 'dashboard' %}" class="brand">🏠 Home</a>
+<input type="checkbox" id="navtoggle"><label for="navtoggle" class="burger" aria-label="Menu">☰</label>
+<div class="links"><a href="{% url 'book_list' %}">📚 Books</a><a href="{% url 'question_list' %}">Questions</a><a href="{% url 'paper_list' %}">Papers</a><a href="{% url 'subjects' %}">Subjects</a>{% if is_school_admin %}<a href="{% url 'teachers' %}">Teachers</a>{% endif %}
+<span class="sp"></span>
+<a href="{% url 'profile' %}" style="display:flex;align-items:center;gap:8px">{% if profile and profile.logo %}<img src="{{ profile.logo.url }}" alt="" style="height:26px;width:26px;object-fit:contain;background:#fff;border-radius:6px">{% endif %}{{ profile.institute_name|default:user.first_name|default:user.username }}</a>
+<form class="inline" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn sec" style="color:#fff;border-color:#fff">Logout</button></form>
+</div>
+</nav>
+{% endif %}
+<main>
+{% for m in messages %}<div class="msg">{{ m }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}
+<h1>Subjects</h1>
+<div class="card"><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Add subject</button></form></div>
+<div class="card"><table>
+{% for s in items %}<tr><td>{{ s.name }}</td><td class="mut">{{ s.n }} questions</td>
+<td>{% if is_school_admin %}<form class="inline" method="post" action="{% url 'subject_delete' s.pk %}" onsubmit="return confirm('Subject aur uske questions delete ho jayenge. Pakka?')">{% csrf_token %}<button class="btn red">Delete</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td class="mut">Koi subject nahi.</td></tr>{% endfor %}
+</table></div>{% endblock %}

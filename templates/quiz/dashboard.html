@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block content %}
+<h1>Dashboard</h1>
+<div class="card"><h2>🚀 Yahan se shuru karein</h2>
+<ol style="padding-left:1.2em;margin:.4em 0">
+<li><b>Upload book</b> <span class="mut">(pehle ek subject banayein, phir kitab ka PDF)</span> &rarr; <a href="{% url 'book_list' %}">Books</a></li>
+<li><b>Check chapters</b> <span class="mut">(auto-detect karein ya khud theek karein)</span></li>
+<li><b>Generate questions</b> <span class="mut">(MCQ, short, long &rarr; review aur approve)</span></li>
+<li><b>Make paper and print</b> <span class="mut">(paper banayein, print ya PDF, phir award list)</span> &rarr; <a href="{% url 'paper_list' %}">Papers</a></li>
+</ol>
+<a class="btn" href="{% url 'book_list' %}">📚 Books kholein</a>
+</div>
+<div class="grid">
+<div class="card stat"><b>{{ n_books }}</b>Books</div>
+<div class="card stat"><b>{{ n_chapters }}</b>Chapters</div>
+<div class="card stat"><b>{{ n_q }}</b>Questions<span class="mut" style="display:block;font-size:.8rem">{{ n_approved }} approved · {{ n_pending }} pending</span></div>
+<div class="card stat"><b>{{ n_p }}</b>Papers</div>
+{% if online_tests_enabled %}<div class="card stat"><b>{{ n_a }}</b>Online attempts</div>{% endif %}
+</div>
+<div class="card">
+<a class="btn" href="{% url 'question_add' %}">+ Question</a>
+<a class="btn" href="{% url 'paper_create' %}">+ Paper</a>
+</div>
+<div class="card"><h2>Recent papers</h2>
+{% for p in recent %}<p><a href="{% url 'paper_detail' p.pk %}">{{ p.title }}</a> <span class="mut">· {{ p.subject }}</span></p>
+{% empty %}<p class="mut">Abhi koi paper nahi. Upar ke 4 steps se shuru karein.</p>{% endfor %}
+</div>{% endblock %}

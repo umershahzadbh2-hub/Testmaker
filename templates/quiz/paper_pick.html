@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}{% if old %}Swap{% else %}Sawal add{% endif %}{% endblock %}{% block content %}
+<p><a href="{% url 'paper_edit' paper.pk %}">&larr; Paper edit</a></p>
+<h1>{% if old %}Sawal badlein{% else %}Question bank se sawal add karein{% endif %}</h1>
+{% if old %}<div class="card"><div class="mut">Purana sawal ({{ old.get_qtype_display }}, {{ old.marks }} marks):</div>{{ old.text|truncatechars:200 }}</div>{% endif %}
+
+<form method="get" class="card"><div class="grid">
+<div><label>Chapter</label><select name="chapter"><option value="">Sab</option>{% for c in chapters %}<option value="{{ c.pk }}" {% if chap == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.title|truncatechars:35 }}</option>{% endfor %}<option value="none" {% if chap == 'none' %}selected{% endif %}>Bina chapter</option></select></div>
+{% if not old %}<div><label>Qisam</label><select name="type"><option value="">Sab</option><option value="MCQ" {% if qtype == 'MCQ' %}selected{% endif %}>MCQ</option><option value="SHORT" {% if qtype == 'SHORT' %}selected{% endif %}>Short</option><option value="LONG" {% if qtype == 'LONG' %}selected{% endif %}>Long</option></select></div>{% endif %}
+<div><label>Lafz dhoondein</label><input name="q" value="{{ term }}"></div>
+</div><p><button class="btn sec">Filter</button></p></form>
+
+{% for q in page.object_list %}<div class="card">
+{{ q.text|truncatechars:200 }}
+<div class="mut">{{ q.get_qtype_display }} · {{ q.marks }} marks{% if q.chapter %} · {{ q.chapter.title|truncatechars:30 }}{% endif %}</div>
+{% if q.qtype == 'MCQ' %}<div class="mut">{% for k,v in q.options %}{{ k }}. {{ v|truncatechars:40 }}{% if k == q.correct %} ✔{% endif %} &nbsp;{% endfor %}</div>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="pick" value="{{ q.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn">{% if old %}Isse badlein{% else %}Shamil karein{% endif %}</button></form>
+</div>{% empty %}<div class="card mut">Koi munasib approved sawal nahi mila (is subject ke, jo paper mein pehle se na hon).</div>{% endfor %}
+
+{% if page.has_other_pages %}<p style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+{% if page.has_previous %}<a class="btn sec" href="?{{ keep }}&page={{ page.previous_page_number }}">&larr; Pehla</a>{% else %}<span></span>{% endif %}
+<span class="mut">Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="btn sec" href="?{{ keep }}&page={{ page.next_page_number }}">Agla &rarr;</a>{% else %}<span></span>{% endif %}</p>{% endif %}
+{% endblock %}

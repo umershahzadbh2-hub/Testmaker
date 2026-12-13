@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Teachers{% endblock %}{% block content %}
+<h1>👩‍🏫 Teachers</h1>
+<p class="mut">{{ profile.name }} ke teachers. Teacher school ki book library, subjects aur question bank istemal karta hai; usay sirf apne papers nazar aate hain.</p>
+<div class="card"><h2>Naya teacher banayein</h2>
+<form method="post" autocomplete="off">{% csrf_token %}{{ form.non_field_errors }}
+{% for f in form %}<label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<div class="help">{{ f.help_text }}</div>{% endif %}{{ f.errors }}{% endfor %}
+<p><button class="btn">Account banayein</button></p></form></div>
+<div class="card"><h2>School ke log ({{ members|length }})</h2>
+<table>{% for m in members %}<tr><td><b>{{ m.user.username }}</b>{% if m.user.first_name %}<div class="mut">{{ m.user.first_name }}</div>{% endif %}</td>
+<td class="mut">{{ m.get_role_display }}{% if not m.user.is_active %} · band{% endif %}</td>
+<td>{% if m.role == "teacher" %}<form class="inline" method="post" action="{% url 'teacher_toggle' m.user_id %}" onsubmit="return confirm('{% if m.user.is_active %}Is teacher ka login band kar dein? Uska data bacha rahega.{% else %}Is teacher ko dobara active kar dein?{% endif %}')">{% csrf_token %}<button class="btn {% if m.user.is_active %}red{% else %}sec{% endif %}">{% if m.user.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>{% endif %}</td></tr>
+{% endfor %}</table></div>{% endblock %}

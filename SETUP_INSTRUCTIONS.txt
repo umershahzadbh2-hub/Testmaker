@@ -1,0 +1,326 @@
+==========================================================
+ TESTMAKER SERVER - GITHUB ACTIONS PAR 5 GHANTE CHALANE KA
+ COMPLETE SETUP (Roman Urdu)
+==========================================================
+
+Is zip mein kya hai:
+  1) .github/workflows/run_server.yml   (workflow file)
+  2) SETUP_INSTRUCTIONS.txt             (yeh file)
+
+Yeh workflow kya karti hai:
+  - GitHub ke server (runner) par aapka Django project chalati hai
+  - Cloudflare Tunnel ke zariye usay internet par ek HTTPS link deti hai
+  - Tunnel token aur Gemini key SECRETS se leti hai (code mein nahi likhni)
+  - 5 ghante baad server khud band ho jata hai
+
+----------------------------------------------------------
+ ZAROORI SHARTAIN (pehle yeh check kar lein)
+----------------------------------------------------------
+  * GitHub account aur ek repo (PRIVATE repo behtar hai)
+  * Cloudflare account (free) aur Cloudflare mein aapka ek domain
+    (tunnel ka public hostname banane ke liye domain chahiye)
+  * Gemini API key (free milti hai)
+  * Aapka testmaker project (manage.py wala folder) repo ke ROOT par ho
+
+----------------------------------------------------------
+ STEP 1: GEMINI API KEY BANAYEN
+----------------------------------------------------------
+  1. Browser mein kholein:  aistudio.google.com/apikey
+  2. Google account se login karein
+  3. "Create API key" dabayein
+  4. Key copy kar ke kisi safe jagah rakh lein
+     (yeh GEMINI_API_KEY secret banegi)
+
+----------------------------------------------------------
+ STEP 2: CLOUDFLARE TUNNEL BANAYEN AUR TOKEN LEIN
+----------------------------------------------------------
+  1. dash.cloudflare.com par login karein
+  2. Left menu mein "Zero Trust" kholein
+     (pehli dafa ho to team name poocha jata hai, koi bhi likh dein)
+  3. Networks > Tunnels > "Create a tunnel"
+  4. Type: "Cloudflared" chunein, Next
+  5. Tunnel ka naam likhein, masalan: testmaker
+  6. Agle page par installation command nazar aayegi, jaise:
+        cloudflared service install eyJhIjoi....(bohat lamba text)
+     Is mein "eyJ..." se shuru hone wala poora lamba text hi TOKEN hai.
+     Sirf wohi token copy karein (command ke alfaaz nahi).
+     Is page par kuch install KARNE ki zaroorat nahi.
+  7. Next dabayein, "Public Hostname" add karein:
+        Subdomain : test           (apni marzi ka)
+        Domain    : aapka-domain.com (list se chunein)
+        Service Type : HTTP
+        URL       : localhost:8000
+  8. Save karein.
+  Natija: aapka link hoga  https://test.aapka-domain.com
+  (yahi TUNNEL_HOSTNAME hai, bina https:// ke: test.aapka-domain.com)
+
+----------------------------------------------------------
+ STEP 3: FILES REPO MEIN DALEIN
+----------------------------------------------------------
+  1. Is zip ko extract karein
+  2. ".github" folder ko apne project ke ROOT mein copy karein
+     (jahan manage.py aur requirements.txt hain)
+     Aakhir mein path aisa hona chahiye:
+        manage.py
+        requirements.txt
+        .github/workflows/run_server.yml
+  3. Git se push karein:
+        git add .github/workflows/run_server.yml
+        git commit -m "add run_server workflow"
+        git push
+     (ya GitHub website par "Add file > Upload files" se bhi kar sakte hain,
+      lekin folder ka naam bilkul ".github/workflows" rakhein)
+
+  KHABARDAR: .env, .secret_key aur db.sqlite3 repo mein NA daalein.
+  (aapki .gitignore pehle hi inhein rok deti hai.)
+
+----------------------------------------------------------
+ STEP 4: GITHUB SECRETS BANAYEN
+----------------------------------------------------------
+  Repo kholein > Settings > Secrets and variables > Actions
+  > "New repository secret". Neeche wale secrets ek ek kar ke banayein:
+
+  Name  : TUNNEL_TOKEN
+  Value : Step 2 wala lamba token                 (ZAROORI)
+
+  Name  : GEMINI_API_KEY
+  Value : Step 1 wali Gemini key                  (ZAROORI)
+
+  Name  : TUNNEL_HOSTNAME
+  Value : test.aapka-domain.com  (https:// ke baghair)   (BEHTAR)
+
+  Name  : DJANGO_SECRET_KEY
+  Value : koi bhi lamba random text (50+ characters)     (OPTIONAL)
+          Na banayen to har run mein nayi key banegi aur
+          purane login session khatam ho jayenge.
+
+  Naam bilkul isi tarah (capital letters, underscore) likhein.
+
+----------------------------------------------------------
+ STEP 5: WORKFLOW CHALAYEN
+----------------------------------------------------------
+  1. Repo mein "Actions" tab kholein
+  2. Left side par "Run Server (5 hours)" chunein
+     (agar nazar na aaye to page refresh karein; file default branch par
+      push honi chahiye)
+  3. "Run workflow" > branch chunein > green "Run workflow" button
+  4. Job par click kar ke steps dekhein. Jab "Tunnel chalao (5 ghante)"
+     step chalne lage to server live hai.
+  5. Browser mein kholein:  https://test.aapka-domain.com
+     (pehle 1-2 minute lag sakte hain)
+
+----------------------------------------------------------
+ STEP 6: BAND KARNA / DOBARA CHALANA
+----------------------------------------------------------
+  * 5 ghante baad server khud band ho jata hai
+  * Pehle band karna ho: Actions > chalta hua run > "Cancel workflow"
+  * Dobara chalane ke liye STEP 5 dohraen
+  * Ek waqt mein ek hi run chalayen, warna do runner ek hi tunnel par
+    aa jayenge aur traffic kabhi ek kabhi doosre par jayega
+
+----------------------------------------------------------
+ STEP 7: TEACHER APK KO IS SERVER SE JORNA
+----------------------------------------------------------
+  APK build karte waqt API_BASE ki jagah yeh link dein:
+        https://test.aapka-domain.com
+  HTTPS hone ki wajah se Android par cleartext wala masla nahi aata.
+  (Jab server band ho ga to app bhi connect nahi hogi.)
+
+----------------------------------------------------------
+ ZAROORI BAATEIN (DATA AUR HADDEN)
+----------------------------------------------------------
+  * DATA: db.sqlite3 git mein nahi hoti, is liye har run NAYE khali
+    database se shuru hota hai. Users aur tests run khatam hone par mit
+    jate hain. Workflow aakhir mein db.sqlite3 ka backup "Artifact" ke
+    taur par rakhti hai (1 din ke liye). Actions > run > neeche "Artifacts"
+    se download ho sakta hai.
+  * PRIVATE REPO: Artifact mein users ka data hota hai, is liye
+    public repo mein backup wala aakhri step (Database backup) hata dein.
+  * GitHub ki hadd: ek job 6 ghante se zyada nahi chal sakti, is liye
+    5 ghante rakhe hain. Free account ke Actions minutes mahine mein
+    limited hote hain (private repo par 2000 min/mahina). Ek run = 300
+    minute, yani mahine mein taqreeban 6 run. Public repo mein yeh hadd
+    nahi hoti.
+  * Yeh tareeqa testing/demo ke liye theek hai. Asli (permanent) server
+    ke liye VPS ya hosting behtar hai.
+
+----------------------------------------------------------
+ MASLE AUR HAL (TROUBLESHOOTING)
+----------------------------------------------------------
+  1) "TUNNEL_TOKEN secret nahi mila"
+     -> Step 4 mein naam ya value galat hai. Naam bilkul TUNNEL_TOKEN ho.
+
+  2) "GEMINI_API_KEY secret nahi mila"
+     -> Secret banayen (Step 4).
+
+  3) Link kholne par Cloudflare ka error (1033 / 502)
+     -> Workflow chal rahi ho. Public Hostname ki URL "localhost:8000"
+        aur type HTTP ho. Token usi tunnel ka ho.
+
+  4) "Bad Request (400)" ya "DisallowedHost"
+     -> TUNNEL_HOSTNAME secret galat hai (https:// na likhein, sirf
+        test.aapka-domain.com). Secret badal kar workflow dobara chalayen.
+
+  5) Login/Form par "CSRF verification failed"
+     -> Wohi: TUNNEL_HOSTNAME sahi karein.
+
+  6) "Server start nahi hua" (workflow fail)
+     -> Job ke "Server log" wale step mein error dekhein. Aksar requirements
+        ya migrate ka masla hota hai.
+
+  7) AI jawab nahi deti / "Gemini error"
+     -> GEMINI_API_KEY check karein, Google AI Studio mein key active ho.
+
+  8) Admin page ka CSS nahi aata
+     -> Is workflow mein DEBUG band hai (mehfooz). Sirf admin ki styling
+        par asar hota hai, app ke apne pages theek chalte hain.
+
+----------------------------------------------------------
+ TEZ CHECKLIST
+----------------------------------------------------------
+  [ ] Gemini key bani
+  [ ] Cloudflare tunnel bana, token mila, hostname -> localhost:8000
+  [ ] .github/workflows/run_server.yml repo mein push ki
+  [ ] 3 secrets bane: TUNNEL_TOKEN, GEMINI_API_KEY, TUNNEL_HOSTNAME
+  [ ] Actions > Run Server (5 hours) > Run workflow
+  [ ] https://test.aapka-domain.com khul gaya
+
+==========================================================
+
+==========================================================
+ UPDATE (STEP 1): DATABASE AB MEHFOOZ RAHTA HAI
+==========================================================
+  * Ab db.sqlite3 har 20 minute aur run ke aakhir mein GitHub Release
+    "db-backup" mein save hoti hai, aur agle run ki shuruaat mein wapas
+    aa jati hai. Users aur tests nahi mitte.
+  * Yeh SIRF PRIVATE repo mein chalta hai. Public repo mein backup
+    khud-ba-khud band rehta hai (data public na ho).
+  * Pehle run mein "Purana database wapas lao" step mein "koi backup nahi"
+    likha aye ga - yeh normal hai. Admin user pehli dafa banayen:
+        python manage.py createsuperuser   (ya app ka signup)
+  * Cancel karne par bhi aakhri backup chalta hai. Zyada se zyada 20 minute
+    ka data khone ka khatra hai agar runner achanak mar jaye.
+  * Repo Settings > Actions > General > Workflow permissions mein
+    "Read and write permissions" chalu ho to behtar (workflow khud
+    contents: write mangti hai).
+
+==========================================================
+ UPDATE (STEP 2): ADMIN USER KHUD BAN JATA HAI
+==========================================================
+  Ab har run mein admin khud ban jata hai (ya password mil jata hai).
+  Repo > Settings > Secrets and variables > Actions mein yeh secrets banayen:
+
+    ADMIN_USERNAME     : masalan  admin
+    ADMIN_PASSWORD     : kam az kam 8 haroof ka mazboot password
+    ADMIN_SCHOOL_NAME  : (optional) apne school ka naam
+
+  * User superuser aur school admin dono hota hai: web login, /admin/ aur
+    teacher APK teeno mein isi se login karein.
+  * Har run mein password secret se mila diya jata hai. Password badalna
+    ho to secret badal kar workflow dobara chalayen.
+  * Secrets na hon to yeh step chup chap guzar jata hai (purana tareeqa:
+    signup page se admin banayen).
+  * Password log mein kabhi print nahi hota.
+
+==========================================================
+ UPDATE (STEP 3): LINK AUR HEALTH CHECK
+==========================================================
+  * Server chalne ke baad workflow khud public link check karti hai
+    (https://TUNNEL_HOSTNAME/login/) aur run ke SUMMARY page par link,
+    band hone ka andaza (UTC) aur APK ke liye API_BASE likh deti hai.
+  * Link dekhne ke liye: Actions > chalta hua run > upar "Summary".
+    Upar ek hara notice bhi aata hai: "Testmaker server LIVE".
+  * Agar link jawab na de to peeli warning aati hai, jis mein wajah ka
+    ishara hota hai (400 = TUNNEL_HOSTNAME galat, 502/1033 = tunnel
+    connect nahi hua). Job fail nahi hoti.
+  * Tunnel ab background mein chalta hai aur ek alag step 5 ghante tak
+    intezar karta hai. Tunnel ka log aakhir mein "Server log" step mein
+    bhi dikhta hai.
+
+==========================================================
+ UPDATE (STEP 4): APP MEIN SERVER LINK BADALNA
+==========================================================
+  Pehle link APK mein build ke waqt pakka ho jata tha. Ab app ke andar
+  se badal sakte hain, APK dobara banane ki zaroorat nahi:
+
+    1. Teacher app kholein (logout hon to login screen par)
+    2. Upar school wale icon ko LAMBA dabayein
+    3. Naya link likhein: https://test.aapka-domain.com
+    4. "Test" dabayein: "Server jawab de raha hai" aana chahiye
+    5. "Save" dabayein
+
+  * "Default" dabane se build wale link par wapas aa jata hai.
+  * Agar APK mein link hi nahi tha, login par "Server ka link set karein"
+    ka button nazar aata hai.
+  * Sirf HTTPS link chalta hai (http:// radd hota hai).
+  * Yeh tabdili sirf is phone par save hoti hai.
+  * Is step ke baad Flutter app EK DAFA dobara build karni paregi
+    (naya code app mein hai). Repo mein "Build Teacher APK" workflow hai:
+    teacher_app/ ka code push karte hi woh khud APK bana deti hai
+    (Actions > Build Teacher APK > Artifacts). Uske baad link badalne
+    par build nahi.
+
+==========================================================
+ UPDATE (STEP 5): LAGATAAR CHALANA (AUTO RESTART)
+==========================================================
+  Ab "Run workflow" dabate waqt ek khana "rounds" aata hai:
+
+    rounds = 1   sirf ek run, 5 ghante (pehle jaisa, default)
+    rounds = 3   teen run lagataar = taqreeban 15 ghante
+
+  Kaise chalta hai:
+    * 4 ghante 50 minute par run agla run queue mein daal deta hai
+    * agla run tab shuru hota hai jab pehla khatam ho (aakhri database
+      backup ke baad), is liye do server ek saath nahi chalte
+    * naya run purana database wapas la kar chalta hai, beech mein
+      taqreeban 2-3 minute server band rehta hai (link wohi rehta hai)
+    * har run ke Summary mein likha hota hai ke kitne run aur bache hain
+
+  ZAROORI:
+    * Private repo mein mahine ke 2000 minutes hote hain, har run 300
+      minute leta hai (taqreeban 6 run). rounds bohat bara na rakhein.
+      Public repo mein had nahi, lekin wahan database backup band rehta
+      hai (data public na ho), is liye lagataar chalana wahan na karein.
+    * Rokne ke liye: Actions tab mein chalta hua run AUR queue (pending)
+      wala run, dono "Cancel workflow" karein.
+    * Agar tunnel waqt se pehle crash ho jaye to agla run khud nahi chalta
+      (bar bar crash se minute zaya na hon).
+    * Repo Settings > Actions > General > Workflow permissions mein
+      "Read and write permissions" chalu hona chahiye.
+
+==========================================================
+ UPDATE (STEP 6): PUSH PAR JAANCH (CHECK)
+==========================================================
+  Nayi workflow "Check (push par jaanch)" har push par khud chalti hai
+  (taqreeban 3-4 minute) aur server chalane se pehle galti pakarti hai:
+    * workflow YAML files parhne ke qabil hain ya nahi
+    * scripts/*.sh ki syntax aur shellcheck
+    * Python files compile hoti hain, manage.py check, migrations poori
+      hain ya nahi, aur Django tests
+  Natija Actions tab mein hara tick (theek) ya laal cross (masla) hota
+  hai. Laal ho to us job ke andar galti padh kar theek karein, phir
+  "Run Server" chalayen.
+
+  * Flutter jaanch (analyze + test) sirf "Run workflow" dabane par chalti
+    hai, taake minute bachen. Wo salahi hai: fail bhi ho to baqi theek.
+  * Push se pehle apne computer/Termux par bhi chala sakte hain:
+        bash scripts/check_local.sh
+  * Check workflow server ya secrets istemal nahi karti. Private repo mein
+    yeh bhi mahine ke 2000 minutes se kategoriyon mein ginti hai (chhoti hai).
+
+==========================================================
+ UPDATE (STEP 7): MASLE KI PEHCHAN (SUMMARY MEIN)
+==========================================================
+  Har run ke aakhir mein workflow server aur tunnel ke logs dekh kar
+  Summary page par "Masle aur hal" likhti hai. Pehchane jane wale masle:
+    * DisallowedHost / CSRF          -> TUNNEL_HOSTNAME galat
+    * Tunnel token ghalat            -> TUNNEL_TOKEN galat
+    * Tunnel server tak nahi pahunch -> Public Hostname ki URL localhost:8000
+    * Gemini key ghalat ya quota     -> GEMINI_API_KEY / had poori
+    * Python package nahi mila       -> requirements.txt
+    * Database ka masla              -> purani backup / migration
+    * Port masroof / do run ek saath
+  Saath hi dikhata hai ke kaun se secrets set nahi hain (sirf naam,
+  qeemat kabhi nahi). Log ki lines Summary mein nahi chhapti, is liye
+  kuch private nahi nikalta. Job is wajah se kabhi fail nahi hoti.
+  Summary ek hi page par hai: Actions > run > upar "Summary".

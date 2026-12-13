@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% block title %}Edit: {{ paper.title }}{% endblock %}{% block content %}
+<p><a href="{% url 'paper_detail' paper.pk %}">&larr; Paper</a></p>
+<h1>{{ paper.title }}</h1>
+
+<div class="card">
+<div class="grid">
+{% for s in sections %}<div class="stat"><b>{{ s.marks }}</b>{{ s.label|truncatechars:22 }} ({{ s.items|length }})</div>{% endfor %}
+<div class="stat"><b>{{ total }}</b>Kul marks ({{ n_questions }} sawal)</div>
+</div>
+{% if differs %}<p class="help">⚠ Paper ke total marks ({{ total }}) job ke target ({{ target }}) se alag hain.</p>{% elif target %}<p class="help">✔ Total marks target ({{ target }}) ke barabar hain.</p>{% endif %}
+<p><a class="btn" href="{% url 'paper_print' paper.pk %}" target="_blank">🖨 Print</a>
+<a class="btn sec" href="{% url 'paper_print' paper.pk %}?key=1" target="_blank">Answer key</a>
+<a class="btn sec" href="{% url 'paper_pdf' paper.pk %}">⬇ PDF</a>
+<a class="btn sec" href="{% url 'paper_award_list' paper.pk %}" target="_blank">📝 Award list</a>
+<a class="btn sec" href="{% url 'paper_add' paper.pk %}">+ Question bank se sawal</a></p>
+</div>
+
+<details class="card"{% if form.errors %} open{% endif %}><summary><b>Paper ki details (title, class, date...)</b></summary>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+{% for f in form %}
+{% if f.name == 'is_online' or f.name == 'shuffle' %}<label style="display:flex;gap:8px">{{ f }} {{ f.label }}</label>
+{% else %}<label>{{ f.label }}</label>{{ f }}{{ f.errors }}{% endif %}{% endfor %}
+<p><button class="btn">Save</button></p></form></details>
+
+{% for s in sections %}
+<h2 style="margin-top:18px">{{ s.label }} <span class="mut">· {{ s.items|length }} sawal · {{ s.marks }} marks</span></h2>
+{% for q in s.items %}<div class="card" id="q{{ q.id }}">
+<b>{{ forloop.counter }}.</b> {{ q.text|truncatechars:170 }}
+<div class="mut">{{ q.marks }} marks{% if q.chapter %} · {{ q.chapter.title|truncatechars:30 }}{% endif %}</div>
+<p>
+<form class="inline" method="post" action="{% url 'paper_q_move' paper.pk q.id 'up' %}">{% csrf_token %}<button class="btn sec" {% if forloop.first %}disabled{% endif %} aria-label="Upar">↑</button></form>
+<form class="inline" method="post" action="{% url 'paper_q_move' paper.pk q.id 'down' %}">{% csrf_token %}<button class="btn sec" {% if forloop.last %}disabled{% endif %} aria-label="Neeche">↓</button></form>
+<a class="btn sec" href="{% url 'paper_swap' paper.pk q.id %}">🔄 Swap</a>
+<form class="inline" method="post" action="{% url 'paper_q_remove' paper.pk q.id %}" onsubmit="return confirm('Yeh sawal paper se hata dein?')">{% csrf_token %}<button class="btn red">Hatayen</button></form>
+</p></div>{% endfor %}
+{% empty %}<div class="card mut">Paper mein abhi koi sawal nahi. Upar se 'Question bank se sawal' dabayein.</div>{% endfor %}
+{% endblock %}

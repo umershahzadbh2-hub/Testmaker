@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% block title %}Review{% endblock %}{% block content %}
+<p><a href="{% if job %}{% url 'job_detail' job.pk %}{% else %}{% url 'book_detail' book.pk %}{% endif %}">&larr; {% if job %}Request #{{ job.pk }}{% else %}{{ book.title }}{% endif %}</a></p>
+<h1>Review: {{ book.title }}{% if job %} <span class="mut">(request #{{ job.pk }})</span>{% endif %}</h1>
+
+<div class="card">
+<div class="grid">
+<div class="stat"><b>{{ n_pending }}</b>pending</div>
+<div class="stat"><b>{{ n_approved }}</b>approved</div>
+<div class="stat"><b>{{ approved_marks }}{% if target_marks %} / {{ target_marks }}{% endif %}</b>approved marks{% if target_marks %} (target){% endif %}</div>
+</div>
+{% if target_marks and approved_marks != target_marks %}<p class="help">Approved marks abhi target ({{ target_marks }}) se {% if approved_marks < target_marks %}kam{% else %}zyada{% endif %} hain.</p>{% endif %}
+{% if job and n_approved %}<p><a class="btn" href="{% url 'job_paper' job.pk %}">📄 Paper banayein ({{ n_approved }} approved sawal)</a></p>{% endif %}
+{% if n_pending %}<form class="inline" method="post" action="{{ bulk_url }}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn" name="action" value="approve_all" onclick="return confirm('Sab pending sawal approve karein? Pehle short aur long jawab zaroor dekh lein.')">✅ Sab approve</button>
+<button class="btn red" name="action" value="delete_pending" onclick="return confirm('Sab pending sawal delete ho jayenge. Pakka?')">🗑 Pending delete</button></form>{% endif %}
+</div>
+
+<form method="get" class="card"><div class="grid">
+<div><label>Chapter</label><select name="chapter"><option value="">Sab</option>{% for c in chapters %}<option value="{{ c.pk }}" {% if chap == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.title|truncatechars:40 }}</option>{% endfor %}<option value="none" {% if chap == 'none' %}selected{% endif %}>Bina chapter</option></select></div>
+<div><label>Qisam</label><select name="type"><option value="">Sab</option><option value="MCQ" {% if qtype == 'MCQ' %}selected{% endif %}>MCQ</option><option value="SHORT" {% if qtype == 'SHORT' %}selected{% endif %}>Short</option><option value="LONG" {% if qtype == 'LONG' %}selected{% endif %}>Long</option></select></div>
+<div><label>Halat</label><select name="status"><option value="pending" {% if status == 'pending' %}selected{% endif %}>Pending</option><option value="approved" {% if status == 'approved' %}selected{% endif %}>Approved</option><option value="all" {% if status == 'all' %}selected{% endif %}>Sab</option></select></div>
+</div><p><button class="btn sec">Filter lagayen</button></p></form>
+
+{% for g in groups %}
+{% if g.new_chapter %}<h2 style="margin-top:20px">{{ g.chapter.title|default:"Bina chapter" }}
+{% if g.chapter or g.cid == None %}<form class="inline" method="post" action="{{ bulk_url }}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="chapter" value="{{ g.cid|default:'none' }}"><button class="btn sec" style="padding:4px 10px;font-size:.8rem" name="action" value="approve_chapter" onclick="return confirm('Is chapter ke pending sawal approve karein?')">Is chapter ke sab approve</button></form>{% endif %}</h2>{% endif %}
+<h3 class="mut" style="margin:10px 0 4px">{{ g.label }}</h3>
+{% for q in g.items %}<div class="card">
+<b>{{ q.text|linebreaksbr }}</b>
+<div class="mut">{{ q.marks }} marks · pages {{ q.source_pages|default:"-" }} · {% if q.approved %}✅ approved{% else %}⏳ pending{% endif %}</div>
+{% if q.qtype == 'MCQ' %}{% for k,v in q.options %}<div class="{% if k == q.correct %}good{% endif %}">{{ k }}. {{ v }}{% if k == q.correct %} ✔{% endif %}</div>{% endfor %}
+{% elif q.answer_note %}<p class="mut"><b>Model answer / key points:</b><br>{{ q.answer_note|linebreaksbr }}</p>{% endif %}
+<p>
+{% if not q.approved %}<form class="inline" method="post" action="{% url 'question_approve' q.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn">Approve</button></form>{% endif %}
+<a class="btn sec" href="{% url 'review_edit' q.pk %}?next={{ request.get_full_path|urlencode }}">Edit</a>
+<form class="inline" method="post" action="{% url 'question_regenerate' q.pk %}" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Ban raha hai...'">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sec">🔁 Is jaisa naya sawal banao</button></form>
+<form class="inline" method="post" action="{% url 'question_delete' q.pk %}" onsubmit="return confirm('Yeh sawal reject (delete) karein?')">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn red">Reject</button></form>
+</p></div>{% endfor %}
+{% empty %}<div class="card mut">Is filter mein koi sawal nahi. 🎉</div>{% endfor %}
+
+{% if page.has_other_pages %}<p style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+{% if page.has_previous %}<a class="btn sec" href="?{{ keep }}&page={{ page.previous_page_number }}">&larr; Pehla</a>{% else %}<span></span>{% endif %}
+<span class="mut">Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="btn sec" href="?{{ keep }}&page={{ page.next_page_number }}">Agla &rarr;</a>{% else %}<span></span>{% endif %}</p>{% endif %}
+{% endblock %}

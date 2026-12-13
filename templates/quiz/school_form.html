@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}
+<h1>🏫 School profile</h1>
+<div class="card"><form method="post" enctype="multipart/form-data">{% csrf_token %}
+{{ form.non_field_errors }}
+{% if school and school.logo %}<p><img src="{{ school.logo.url }}" alt="Logo" style="max-height:80px"></p>{% endif %}
+{% for f in form %}<label>{{ f.label }}</label>{{ f }}{% if f.help_text %}<div class="help">{{ f.help_text }}</div>{% endif %}{{ f.errors }}{% endfor %}
+<p class="help">Ye logo aur naam har printed paper ke upar khud aayega. Logo ek hi dafa save karna hai.</p>
+<p><button class="btn">Save</button></p></form></div>{% endblock %}

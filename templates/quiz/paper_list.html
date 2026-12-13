@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<h1>Papers / Tests</h1>
+<p><a class="btn" href="{% url 'paper_create' %}">+ New paper</a></p>
+{% for p in items %}<div class="card"><a href="{% url 'paper_detail' p.pk %}"><b>{{ p.title }}</b></a> · <a href="{% url 'paper_edit' p.pk %}">Edit</a>
+<div class="mut">{{ p.subject }} · {{ p.n }} questions · {{ p.duration_minutes }} min {% if online_tests_enabled and p.is_online %}· 🌐 online{% endif %}</div></div>
+{% empty %}<div class="card mut">Koi paper nahi. Dashboard par 'Yahan se shuru karein' dekhein.</div>{% endfor %}
+{% include "quiz/_pager.html" %}{% endblock %}

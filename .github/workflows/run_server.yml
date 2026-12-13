@@ -1,0 +1,149 @@
+name: Run Server (5 hours)
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: "Kitne run lagataar chalane hain (1 = sirf ek, 5 ghante). Har run 5 ghante, mahine ke minutes kharch hote hain."
+        required: false
+        default: "1"
+        type: string
+
+# Repo > Settings > Secrets and variables > Actions mein yeh secrets banayein:
+#   TUNNEL_TOKEN      (zaroori)  Cloudflare Tunnel ka token
+#   GEMINI_API_KEY    (zaroori)  Gemini AI ki key
+#   TUNNEL_HOSTNAME   (behtar)   masalan: test.example.com  (tunnel ka public hostname)
+#   DJANGO_SECRET_KEY (optional) lamba random text; na ho to har run mein nayi banti hai
+#   ADMIN_USERNAME    (behtar)   admin ka username (har run mein khud ban jata hai)
+#   ADMIN_PASSWORD    (behtar)   admin ka password (kam az kam 8 haroof)
+#   ADMIN_SCHOOL_NAME (optional) school ka naam jo paper header mein aye ga
+#
+# Lagataar chalana: "Run workflow" mein rounds = 3 likhein to teen run (15 ghante) khud ek ke baad ek chalenge.
+#
+# Database: har 20 minute aur run ke aakhir mein backup GitHub Release "db-backup" mein jata hai,
+# aur agle run ki shuruaat mein wahin se wapas aata hai. (Sirf PRIVATE repo mein.)
+
+permissions:
+  contents: write      # release mein db backup ke liye
+  actions: write       # agla run khud shuru karne ke liye (rounds > 1)
+
+jobs:
+  serve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330          # 5h server + setup ka waqt (GitHub ki had 6h)
+    concurrency:
+      group: testmaker-server     # ek waqt mein ek hi run
+      cancel-in-progress: false
+    env:
+      DEBUG: "0"
+      USE_HTTPS: "1"              # tunnel HTTPS deta hai
+      BEHIND_PROXY: "1"
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+      TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
+      TUNNEL_HOSTNAME: ${{ secrets.TUNNEL_HOSTNAME }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ROUNDS: ${{ inputs.rounds || '1' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Packages
+        run: pip install -r requirements.txt
+
+      - name: Secrets check
+        run: |
+          [ -n "$TUNNEL_TOKEN" ] || { echo "TUNNEL_TOKEN secret nahi mila"; exit 1; }
+          [ -n "$GEMINI_API_KEY" ] || { echo "GEMINI_API_KEY secret nahi mila"; exit 1; }
+
+      - name: Hosts set karo
+        run: |
+          if [ -n "$TUNNEL_HOSTNAME" ]; then
+            echo "ALLOWED_HOSTS=localhost,127.0.0.1,$TUNNEL_HOSTNAME" >> "$GITHUB_ENV"
+            echo "CSRF_TRUSTED_ORIGINS=https://$TUNNEL_HOSTNAME" >> "$GITHUB_ENV"
+          else
+            echo "ALLOWED_HOSTS=*" >> "$GITHUB_ENV"
+          fi
+
+      - name: cloudflared install
+        run: |
+          curl -fsSL -o cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+          sudo dpkg -i cloudflared.deb
+
+      - name: Purana database wapas lao (agar backup hai)
+        run: |
+          PRIVATE=$(gh repo view "$GH_REPO" --json isPrivate -q .isPrivate 2>/dev/null || echo unknown)
+          if [ "$PRIVATE" = "true" ] && gh release download db-backup -p db.sqlite3 -O db.sqlite3 --clobber 2>/dev/null; then
+            echo "Purana database wapas aa gaya ($(du -h db.sqlite3 | cut -f1))"
+          else
+            echo "Koi purana backup nahi - naya khali database banega"
+          fi
+
+      - name: Database migrate
+        run: python manage.py migrate --noinput
+
+      - name: Admin user banao / password mila do
+        env:
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_SCHOOL_NAME: ${{ secrets.ADMIN_SCHOOL_NAME }}
+        run: python manage.py ensure_admin
+
+      - name: Django server start (background)
+        run: |
+          nohup timeout 5h python manage.py runserver 127.0.0.1:8000 --noreload > server.log 2>&1 &
+          echo $! > server.pid
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null http://127.0.0.1:8000/login/ && echo "Server up" && exit 0
+            sleep 2
+          done
+          echo "Server start nahi hua"; cat server.log; exit 1
+
+      - name: Auto backup (har 20 minute, background)
+        run: |
+          nohup bash -c 'while true; do sleep 1200; bash scripts/db_backup.sh; done' > backup.log 2>&1 &
+          echo "Auto backup shuru"
+
+      - name: Tunnel shuru karo (background)
+        run: |
+          # Cloudflare dashboard mein tunnel ka Public Hostname service = http://localhost:8000 hona chahiye
+          echo "SERVER_END_UTC=$(date -u -d '+5 hours' '+%Y-%m-%d %H:%M')" >> "$GITHUB_ENV"
+          nohup cloudflared tunnel --no-autoupdate run --token "$TUNNEL_TOKEN" > cloudflared.log 2>&1 &
+          echo $! > tunnel.pid
+          sleep 3
+          kill -0 "$(cat tunnel.pid)" 2>/dev/null || { echo "cloudflared start nahi hua"; cat cloudflared.log; exit 1; }
+          echo "Tunnel shuru (pid $(cat tunnel.pid))"
+
+      - name: Link check aur Summary
+        run: bash scripts/health_check.sh
+
+      - name: Server chalta rahe (5 ghante) aur agla run tayyar
+        run: |
+          # 4h50m par (rounds > 1 ho to) agla run queue mein daalta hai; woh is run ke khatam hone par shuru hota hai
+          bash scripts/handoff.sh
+          echo "Server ka waqt poora hua ya tunnel band ho gaya"
+
+      - name: Aakhri database backup
+        if: always()
+        run: bash scripts/db_backup.sh
+
+      - name: Server log (end par)
+        if: always()
+        run: |
+          tail -n 100 server.log || true
+          tail -n 30 cloudflared.log || true
+          tail -n 20 backup.log || true
+
+      - name: Masla pehchano (Summary mein)
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: bash scripts/diagnose.sh

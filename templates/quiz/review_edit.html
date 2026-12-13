@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Sawal edit{% endblock %}{% block content %}
+<p><a href="{{ next }}">&larr; Wapas</a></p>
+<h1>Sawal edit karein <span class="mut">({{ q.get_qtype_display }})</span></h1>
+<div class="card"><form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+{{ form.non_field_errors }}
+{% for f in form %}<div><label>{{ f.label }}</label>{{ f }}{{ f.errors }}</div>{% endfor %}
+{% if q.source_pages %}<p class="help">Kitab ke pages: {{ q.source_pages }}</p>{% endif %}
+<p><button class="btn">Save</button> {% if not q.approved %}<button class="btn sec" name="save_approve">Save aur approve</button>{% endif %}</p>
+</form></div>{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}{% block title %}{{ book.title }}{% endblock %}{% block content %}
+<style>
+.qgrid{display:grid;grid-template-columns:1fr 84px 84px;gap:8px;align-items:center}
+.qgrid .hd{font-size:.8rem;color:var(--mut)}
+.scope label.opt{display:flex;gap:8px;align-items:center;margin:4px 0;font-weight:400}
+.chlist{max-height:260px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:4px 10px;margin:6px 0 10px}
+.chlist label{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:6px 0}
+.sumbox{position:sticky;bottom:0;background:var(--card);border:1px solid var(--pri);border-radius:12px;padding:10px 12px;margin:12px 0}
+.sumbox b{color:var(--link)}.warnbox{color:var(--bad);font-size:.9rem;margin-top:4px}
+details.adv{margin:6px 0}details.adv summary{cursor:pointer;color:var(--link)}
+</style>
+<h1>{{ book.title }}</h1>
+<p class="mut">{{ book.subject }} · {{ book.page_count }} pages · {{ n_chapters }} chapters · {{ total }} approved questions</p>
+<div class="card"><b>📑 Chapters: {{ n_chapters }}</b>{% if not n_chapters %} <span class="mut">(abhi nahi hain)</span>{% endif %}<br><br>
+<a class="btn" href="{% url 'book_chapters' book.pk %}">{% if n_chapters %}{% if is_school_admin %}Chapters dekhein / badlein{% else %}Chapters dekhein{% endif %}{% elif is_school_admin %}Chapters set karein{% else %}Chapters{% endif %}</a></div>
+
+<div class="card"><h2>✨ Book se sawal banayein</h2>
+{% if jobs_left is not None %}<p class="help">Aaj aap {{ jobs_left }} aur request{{ jobs_left|pluralize }} bana sakte hain (roz ki had: {{ max_jobs }}).</p>{% endif %}
+<form method="post" action="{% url 'book_generate' book.pk %}" id="gen">{% csrf_token %}
+{{ form.non_field_errors }}
+
+<h3 style="margin:.4em 0">1. Kitne sawal aur kitne number?</h3>
+<div class="qgrid">
+<span class="hd">Qisam</span><span class="hd">Kitne</span><span class="hd">Har ek ke number</span>
+<b>MCQ</b><input type="number" name="n_mcq" id="n_mcq" min="0" value="{{ form.n_mcq.value|default_if_none:'' }}"><input type="number" name="marks_mcq" id="m_mcq" min="1" value="{{ form.marks_mcq.value|default_if_none:'' }}">
+<b>Short sawal</b><input type="number" name="n_short" id="n_short" min="0" value="{{ form.n_short.value|default_if_none:'' }}"><input type="number" name="marks_short" id="m_short" min="1" value="{{ form.marks_short.value|default_if_none:'' }}">
+<b>Long sawal</b><input type="number" name="n_long" id="n_long" min="0" value="{{ form.n_long.value|default_if_none:'' }}"><input type="number" name="marks_long" id="m_long" min="1" value="{{ form.marks_long.value|default_if_none:'' }}">
+</div>
+{{ form.n_mcq.errors }}{{ form.marks_mcq.errors }}{{ form.n_short.errors }}{{ form.marks_short.errors }}{{ form.n_long.errors }}{{ form.marks_long.errors }}
+<p class="help">Jis qisam ke sawal nahi chahiye wahan 0 likhein. Number poore (1, 2, 3...) hone chahiye.</p>
+
+<h3 style="margin:.8em 0 .2em">2. Kitab ka kaun sa hissa?</h3>
+{% with sc=form.scope.value %}
+<div class="scope">
+<label class="opt"><input type="radio" name="scope" value="whole" {% if sc == 'whole' %}checked{% endif %}> Poori kitab</label>
+<label class="opt"><input type="radio" name="scope" value="first_half" {% if sc == 'first_half' %}checked{% endif %}> Kitab ka pehla aadha</label>
+<label class="opt"><input type="radio" name="scope" value="second_half" {% if sc == 'second_half' %}checked{% endif %}> Kitab ka doosra aadha</label>
+<label class="opt"><input type="radio" name="scope" value="selected" {% if sc == 'selected' %}checked{% endif %} {% if not chapters %}disabled{% endif %}> Chune hue chapters (1, 2, 3 ya zyada){% if not chapters %} <span class="mut">- pehle chapters set karein</span>{% endif %}</label>
+{% if chapters %}<div class="chlist" id="chlist">
+{% for c in chapters %}<label><input type="checkbox" name="chapters" value="{{ c.pk }}" {% if c.pk|stringformat:"s" in selected_ids %}checked{% endif %}> <span>{{ forloop.counter }}. {{ c.title }} <span class="mut">(pages {{ c.start_page }}-{{ c.end_page }})</span></span></label>{% endfor %}
+</div>{% endif %}
+<details class="adv" {% if sc == 'pages' %}open{% endif %}><summary>Advanced: page range</summary>
+<label class="opt" style="margin-top:6px"><input type="radio" name="scope" value="pages" {% if sc == 'pages' %}checked{% endif %}> Sirf yeh pages:</label>
+<div class="grid" style="max-width:320px"><div><label>Se</label><input type="number" name="page_from" id="page_from" min="1" max="{{ book.page_count }}" value="{{ form.page_from.value|default_if_none:'' }}"></div>
+<div><label>Tak</label><input type="number" name="page_to" id="page_to" min="1" max="{{ book.page_count }}" value="{{ form.page_to.value|default_if_none:'' }}"></div></div>
+</details>
+</div>{% endwith %}
+{{ form.scope.errors }}{{ form.chapters.errors }}{{ form.page_from.errors }}{{ form.page_to.errors }}
+
+<h3 style="margin:.8em 0 .2em">3. Zaban aur difficulty</h3>
+<div class="grid">
+<div><label>Zaban</label><select name="language">{% for v,l in form.fields.language.choices %}<option value="{{ v }}" {% if form.language.value == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+<div><label>Difficulty</label><select name="difficulty">{% for v,l in form.fields.difficulty.choices %}<option value="{{ v }}" {% if form.difficulty.value == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+</div>
+
+<div class="sumbox" id="sumbox"><div id="sumline">...</div><div class="warnbox" id="warn"></div></div>
+<button class="btn" id="gbtn">Aage barhein</button>
+</form></div>
+
+{% if jobs %}<div class="card"><h2>Pichli requests</h2>
+{% for j in jobs %}<p><a href="{% url 'job_detail' j.pk %}">Request #{{ j.pk }}</a> <span class="mut">· {{ j.created|date:"d M, H:i" }} · {{ j.params.total_questions }} sawal · {{ j.params.total_marks }} marks · {{ j.get_status_display }}</span></p>{% endfor %}</div>{% endif %}
+
+{% if pending %}<div class="card"><b>{{ pending }} questions review ke muntazir hain.</b><br><br>
+<a class="btn" href="{% url 'book_review' book.pk %}">Review karein</a>
+<form class="inline" method="post" action="{% url 'book_approve_all' book.pk %}">{% csrf_token %}<button class="btn sec" onclick="return confirm('Sab pending sawal approve karein? Pehle short aur long jawab zaroor dekh lein.')">Sab approve</button></form></div>{% endif %}
+<div class="card">
+<a class="btn sec" href="{% url 'book_file' book.pk %}" target="_blank">PDF kholein</a>
+{% if is_school_admin %}<form class="inline" method="post" action="{% url 'book_delete' book.pk %}" onsubmit="return confirm('Book delete? (Banay hue questions bank me rahenge)')">{% csrf_token %}<button class="btn red">Delete book</button></form>{% endif %}</div>
+
+{{ chapter_data|json_script:"ch-data" }}
+<script>
+(function(){
+const CH=JSON.parse(document.getElementById('ch-data').textContent), N={{ book.page_count }}, MAXQ={{ MAX_Q }};
+const $=id=>document.getElementById(id), num=id=>Math.max(0,parseInt($(id).value)||0);
+const scope=()=>{const r=document.querySelector('input[name=scope]:checked');return r?r.value:'whole'};
+function pagesOf(list){return list.reduce((a,c)=>a+(c.end-c.start+1),0)}
+function selection(){
+  const s=scope(), cut=Math.ceil(CH.length/2), h=Math.ceil(N/2);
+  if(s==='pages'){const a=num('page_from'),b=num('page_to');return {n:0,p:(a&&b&&b>=a)?b-a+1:0,label:'page range'}}
+  if(s==='selected'){const ids=[...document.querySelectorAll('input[name=chapters]:checked')].map(x=>+x.value);const l=CH.filter(c=>ids.includes(c.id));return {n:l.length,p:pagesOf(l)}}
+  if(CH.length){const l=s==='whole'?CH:s==='first_half'?CH.slice(0,cut):CH.slice(cut);return {n:l.length,p:pagesOf(l)}}
+  return {n:0,p:s==='whole'?N:s==='first_half'?h:N-h}
+}
+function update(){
+  const t=[['n_mcq','m_mcq'],['n_short','m_short'],['n_long','m_long']].map(([a,b])=>[num(a),num(b)]);
+  const q=t.reduce((x,y)=>x+y[0],0), m=t.reduce((x,y)=>x+y[0]*y[1],0), sel=selection();
+  $('sumline').innerHTML='Kul sawal: <b>'+q+'</b> &middot; Kul number: <b>'+m+'</b> &middot; '+(CH.length&&scope()!=='pages'?'Chapters: <b>'+sel.n+'</b> &middot; ':'')+'Pages: <b>'+sel.p+'</b>';
+  const w=[];
+  if(q>MAXQ)w.push('Ek dafa me zyada se zyada '+MAXQ+' sawal ban sakte hain.');
+  else if(q>100)w.push('Bohat sawal hain, banane me der lag sakti hai.');
+  if(sel.p>150)w.push('Pages bohat zyada hain ('+sel.p+'). Kharcha aur waqt zyada lagega.');
+  if(scope()==='selected'&&sel.n===0)w.push('Kam az kam ek chapter select karein.');
+  $('warn').innerHTML=w.join('<br>');
+}
+document.querySelectorAll('#gen input,#gen select').forEach(e=>{e.addEventListener('input',update);e.addEventListener('change',update)});
+document.querySelectorAll('input[name=chapters]').forEach(e=>e.addEventListener('change',()=>{const r=document.querySelector('input[name=scope][value=selected]');if(r&&!r.disabled)r.checked=true;update()}));
+['page_from','page_to'].forEach(id=>$(id).addEventListener('input',()=>{document.querySelector('input[name=scope][value=pages]').checked=true;update()}));
+update();
+})();
+</script>
+{% endblock %}

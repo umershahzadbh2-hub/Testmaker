@@ -1,0 +1,687 @@
+"""Book (PDF) se AI ke zariye questions banana: exact tadad, chapter-wise taqseem, background job."""
+import base64, difflib, io, json, logging, re, socket, threading, time, urllib.request, urllib.error
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import connections
+from django.utils import timezone
+from pypdf import PdfReader, PdfWriter
+
+log = logging.getLogger(__name__)
+
+SYSTEM = """You are an expert exam-paper setter. You write questions ONLY from the book content you are given.
+Rules:
+- Never use outside knowledge; every question and answer must be supported by the given pages.
+- MCQs: exactly 4 options (A-D), exactly one correct, plausible distractors, spread correct letters across A-D.
+- SHORT questions: a clear question plus a concise model answer taken from the text.
+- LONG questions: an essay / explanation / describe-in-detail question. The "answer" is a model answer written as
+  short key points (a numbered list inside one string) that a teacher can mark against.
+- Create exactly the number of questions of each type that the user asks for. Never add extra questions.
+- Every question must be different from the others; do not repeat the same idea.
+- Skip trivia like page numbers, publisher info, or table-of-contents entries.
+- Do not write marks; the teacher decides marks.
+- Reply with ONE JSON object and nothing else, in this shape:
+{"questions":[
+ {"type":"MCQ","text":"...","options":{"A":"...","B":"...","C":"...","D":"..."},"correct":"A","difficulty":"E|M|H"},
+ {"type":"SHORT","text":"...","answer":"...","difficulty":"E|M|H"},
+ {"type":"LONG","text":"...","answer":"1) ... 2) ... 3) ...","difficulty":"E|M|H"}]}"""
+
+LANG = {"same": "Write the questions in the same language and script as the book.",
+        "urdu": "Write the questions in Urdu (Urdu script).",
+        "english": "Write the questions in English."}
+
+TYPES = ("MCQ", "SHORT", "LONG")
+
+
+class AIError(RuntimeError):
+    """AI call ki ghalti. retryable=True ho to dobara koshish ho sakti hai (429, 5xx, internet, kharab JSON)."""
+    def __init__(self, message, retryable=False):
+        super().__init__(message)
+        self.retryable = retryable
+
+
+class JobStopped(Exception):
+    """Job cancel hua ya time khatam: thread ko ruk jana chahiye."""
+
+
+def _chunks(start, end, size):
+    p = start
+    while p <= end:
+        yield p, min(p + size - 1, end)
+        p += size
+
+
+def _content_block(reader, s, e):
+    """Text mile to ("text", ...) warna (scanned/Urdu font issue) un pages ki chhoti PDF ("pdf", base64)."""
+    text = "\n".join((reader.pages[i - 1].extract_text() or "") for i in range(s, e + 1)).strip()
+    if len(text) >= 200 * (e - s + 1) * 0.5:
+        return ("text", f"BOOK PAGES {s}-{e}:\n\n{text[:40000]}")
+    w = PdfWriter()
+    for i in range(s, e + 1):
+        w.add_page(reader.pages[i - 1])
+    buf = io.BytesIO(); w.write(buf)
+    return ("pdf", base64.b64encode(buf.getvalue()).decode())
+
+
+# ---------------- AI providers ----------------
+def _call_anthropic(block, ask, system=None):
+    import anthropic
+    if not settings.ANTHROPIC_API_KEY:
+        raise AIError("ANTHROPIC_API_KEY set nahi hai. .env file mein key likhein.")
+    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=180)
+    kind, data = block
+    part = ({"type": "text", "text": data} if kind == "text" else
+            {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": data}})
+    msg = client.messages.create(
+        model=settings.ANTHROPIC_MODEL, max_tokens=8000, system=system or SYSTEM,
+        messages=[{"role": "user", "content": [part, {"type": "text", "text": ask}]}])
+    return "".join(b.text for b in msg.content if b.type == "text")
+
+
+def _call_gemini(block, ask, system=None):
+    if not settings.GEMINI_API_KEY:
+        raise AIError("GEMINI_API_KEY set nahi hai. .env file mein key likhein.")
+    kind, data = block
+    part = {"text": data} if kind == "text" else {"inlineData": {"mimeType": "application/pdf", "data": data}}
+    body = {
+        "systemInstruction": {"parts": [{"text": system or SYSTEM}]},
+        "contents": [{"role": "user", "parts": [part, {"text": ask}]}],
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 8000, "temperature": 0.4},
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent"
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers={
+        "Content-Type": "application/json", "x-goog-api-key": settings.GEMINI_API_KEY})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            res = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode(errors="replace")[:200]
+        except Exception:
+            pass
+        retry = e.code == 429 or e.code >= 500
+        if e.code in (400, 401, 403):
+            raise AIError(f"Gemini ne request qabool nahi ki (error {e.code}). API key check karein. {detail}")
+        raise AIError(f"Gemini error {e.code}. {detail}", retryable=retry)
+    cands = res.get("candidates") or []
+    if not cands:
+        raise AIError(f"Gemini ne jawab nahi diya: {str(res.get('promptFeedback', ''))[:150]}", retryable=True)
+    return "".join(p.get("text", "") for p in cands[0].get("content", {}).get("parts", []))
+
+
+def _call_ai(block, ask, system=None):
+    """Provider switch. Har ghalti AIError ban kar aati hai (retryable ya nahi)."""
+    try:
+        if settings.AI_PROVIDER == "gemini":
+            return _call_gemini(block, ask, system)
+        return _call_anthropic(block, ask, system)
+    except AIError:
+        raise
+    except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError):
+        raise AIError("Internet ya AI server se rabta nahi hua. Internet check karein.", retryable=True)
+    except ImportError:
+        raise AIError("anthropic package install nahi hai: pip install anthropic")
+    except Exception as e:
+        status = getattr(e, "status_code", None)
+        if status in (400, 401, 403, 404):
+            raise AIError(f"AI ne request qabool nahi ki (error {status}). API key aur model ka naam check karein.")
+        raise AIError("AI se jawab lene mein masla aaya.", retryable=True)
+
+
+# ---------------- parsing and validation ----------------
+def parse_questions(raw):
+    """AI ke jawab se questions ki list. Kharab JSON ho to bahari braces nikal kar theek karne ki koshish."""
+    raw = (raw or "").strip()
+    data = None
+    for a, b in (("{", "}"), ("[", "]")):
+        i, j = raw.find(a), raw.rfind(b)
+        if i != -1 and j > i:
+            try:
+                data = json.loads(raw[i:j + 1])
+                break
+            except ValueError:
+                continue
+    if isinstance(data, dict):
+        data = data.get("questions")
+    if not isinstance(data, list):
+        raise AIError("AI ka jawab samajh nahi aaya (JSON kharab).", retryable=True)
+    return data
+
+
+def normalize_question(q):
+    """AI ka ek item -> hamara dict, ya None agar sawal kaam ka na ho (kharab MCQ, khali text)."""
+    if not isinstance(q, dict):
+        return None
+    qtype = str(q.get("type", "")).strip().upper()
+    if qtype not in TYPES:
+        return None
+    text = str(q.get("text", "")).strip()
+    if not text:
+        return None
+    opts, correct = {}, ""
+    if qtype == "MCQ":
+        raw_opts = q.get("options")
+        if isinstance(raw_opts, list):
+            raw_opts = dict(zip("ABCD", raw_opts))
+        if not isinstance(raw_opts, dict):
+            return None
+        opts = {str(k).strip().upper(): str(v).strip() for k, v in raw_opts.items()
+                if str(k).strip().upper() in ("A", "B", "C", "D") and str(v).strip()}
+        correct = str(q.get("correct", "")).strip().upper()[:1]
+        if len(opts) != 4 or correct not in opts:
+            return None
+        if len({v.lower() for v in opts.values()}) != 4:      # ek jaise options
+            return None
+    else:
+        opts, correct = {}, ""
+    diff = str(q.get("difficulty", "")).strip().upper()[:1]
+    return {"qtype": qtype, "text": text, "options": opts, "correct": correct,
+            "answer": str(q.get("answer", "") or "").strip(),
+            "difficulty": diff if diff in ("E", "M", "H") else "M"}
+
+
+def _norm_text(t):
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", t.lower())).strip()
+
+
+def is_duplicate(text, seen):
+    """seen: pehle wale normalised texts ki list. Bilkul same ya bohat milta julta (ratio > 0.85) ho to True."""
+    n = _norm_text(text)
+    for s in seen:
+        if n == s:
+            return True
+        m = difflib.SequenceMatcher(None, n, s)
+        if m.real_quick_ratio() > 0.85 and m.quick_ratio() > 0.85 and m.ratio() > 0.85:
+            return True
+    return False
+
+
+# ---------------- allocation ----------------
+def allocate(total, weights):
+    """total ko weights ke hisaab se baantna (largest remainder), jod bilkul total.
+    Jab total >= len(weights) ho to har hissay ko kam az kam 1 milta hai.
+    Jab total kam ho to sab se bare weights ko 1 milta hai."""
+    n = len(weights)
+    out = [0] * n
+    if n == 0 or total <= 0:
+        return out
+    if total < n:
+        order = sorted(range(n), key=lambda i: (-weights[i], i))
+        for i in order[:total]:
+            out[i] = 1
+        return out
+    out = [1] * n
+    left = total - n
+    wsum = sum(weights) or n
+    quotas = [left * (w if sum(weights) else 1) / wsum for w in weights]
+    base = [int(q) for q in quotas]
+    out = [o + b for o, b in zip(out, base)]
+    rest = left - sum(base)
+    order = sorted(range(n), key=lambda i: (-(quotas[i] - base[i]), -weights[i], i))
+    for i in order[:rest]:
+        out[i] += 1
+    return out
+
+
+def build_plan(ranges, counts, existing=None, chunk_size=None):
+    """ranges: params["ranges"]; counts: {"MCQ":n,...}; existing: {(chapter_id, type): kitne ban chuke}.
+    Return (targets, tasks).
+    targets[ri][type] = chapter ka hissa; tasks = chunk-wise kaam [{ri, start, end, need{}}]."""
+    chunk_size = chunk_size or settings.PAGES_PER_CHUNK
+    existing = existing or {}
+    weights = [max(1, r["end"] - r["start"] + 1) for r in ranges]
+    targets = [dict.fromkeys(TYPES, 0) for _ in ranges]
+    for t in TYPES:
+        for ri, share in enumerate(allocate(int(counts.get(t, 0) or 0), weights)):
+            targets[ri][t] = share
+    tasks = []
+    for ri, r in enumerate(ranges):
+        need = {t: max(0, targets[ri][t] - existing.get((r.get("chapter_id"), t), 0)) for t in TYPES}
+        chunks = list(_chunks(r["start"], r["end"], chunk_size))
+        cw = [e - s + 1 for s, e in chunks]
+        per_chunk = {t: allocate(need[t], cw) for t in TYPES}
+        for ci, (s, e) in enumerate(chunks):
+            share = {t: per_chunk[t][ci] for t in TYPES}
+            if any(share.values()):
+                tasks.append({"ri": ri, "start": s, "end": e, "need": share})
+    return targets, tasks
+
+
+# ---------------- job state helpers ----------------
+_LOCK = threading.Lock()
+_RUNNING = set()          # is process mein chalte hue job ids
+
+
+def _upd(job_id, **kw):
+    from .models import GenerationJob
+    GenerationJob.objects.filter(pk=job_id).update(**kw)
+
+
+def _scrub(msg):
+    """Error message se API keys hata do (kabhi screen ya log par na aayen)."""
+    from .logfilters import redact
+    return redact(msg)
+
+
+def _push(job_id, event):
+    """Job khatam hone par teacher ko push (T11). Kabhi exception nahi uthata, kabhi job ko nahi rokta."""
+    try:
+        from . import teacher_push
+        teacher_push.notify_job_event(job_id, event)
+    except Exception as e:
+        log.warning("job push nahi gayi: %s", type(e).__name__)
+
+
+def _check_stop(job_id):
+    """Har call se pehle: cancel dabaya gaya, time poora hua ya job pehle hi band ho gayi to JobStopped."""
+    from .models import GenerationJob
+    row = GenerationJob.objects.filter(pk=job_id).values("status", "cancel_requested", "started").first()
+    if not row or row["status"] != GenerationJob.RUNNING:
+        raise JobStopped()
+    if row["cancel_requested"]:
+        raise JobStopped()
+    limit = timedelta(minutes=settings.JOB_TIMEOUT_MINUTES)
+    if row["started"] and timezone.now() - row["started"] > limit:
+        _upd(job_id, status=GenerationJob.FAILED, finished=timezone.now(), cancel_requested=True,
+             message=f"Kaam {settings.JOB_TIMEOUT_MINUTES} minute se zyada chala, is liye roka gaya. "
+                     "Jo sawal ban chuke hain woh mehfooz hain. 'Dobara koshish' dabayein.")
+        _push(job_id, "failed")
+        raise JobStopped()
+
+
+def refresh_job_state(job):
+    """Page kholne par: bohat purani ya server restart se ruki hui 'running' job ko failed dikhao."""
+    from .models import GenerationJob
+    if job.status != GenerationJob.RUNNING:
+        return job
+    reason = None
+    if job.started and timezone.now() - job.started > timedelta(minutes=settings.JOB_TIMEOUT_MINUTES):
+        reason = (f"Kaam {settings.JOB_TIMEOUT_MINUTES} minute se zyada chala, is liye failed mana gaya. "
+                  "Jo sawal ban chuke hain woh mehfooz hain. 'Dobara koshish' dabayein.")
+    elif job.pk not in _RUNNING:
+        reason = ("Server dobara chalne ki wajah se kaam beech mein ruk gaya. "
+                  "Jo sawal ban chuke hain woh mehfooz hain. 'Dobara koshish' dabayein.")
+    if reason:
+        _upd(job.pk, status=GenerationJob.FAILED, message=reason, finished=timezone.now(), cancel_requested=True)
+        job.refresh_from_db()
+    return job
+
+
+def start_job(job_id, run_async=True):
+    """Job shuru (ya dobara shuru) karo. False agar job pehle se chal rahi hai ya shuru nahi ho sakti."""
+    from .models import GenerationJob
+    with _LOCK:
+        if job_id in _RUNNING:
+            return False
+        n = GenerationJob.objects.filter(
+            pk=job_id, status__in=[GenerationJob.QUEUED, GenerationJob.FAILED, GenerationJob.CANCELLED]
+        ).update(status=GenerationJob.RUNNING, cancel_requested=False, started=timezone.now(), finished=None,
+                 message="Shuru ho raha hai...", done_steps=0, total_steps=0)
+        if not n:
+            return False
+        _RUNNING.add(job_id)
+    if run_async:
+        threading.Thread(target=_thread_main, args=(job_id,), daemon=True).start()
+    else:
+        _thread_main(job_id)
+    return True
+
+
+def _thread_main(job_id):
+    try:
+        run_generation(job_id)
+    finally:
+        with _LOCK:
+            _RUNNING.discard(job_id)
+        connections.close_all()      # thread ke apne DB connections band
+
+
+# ---------------- the engine ----------------
+def _call_with_retry(block, ask, check=None, pause=True):
+    """Ek AI call: AI_MAX_RETRIES koshishen, backoff ke saath. check() har koshish se pehle (cancel jaanchne ke liye)."""
+    last = None
+    for attempt in range(max(1, settings.AI_MAX_RETRIES)):
+        if check:
+            check()
+        try:
+            items = parse_questions(_call_ai(block, ask))
+            if pause:
+                time.sleep(settings.AI_CALL_DELAY)
+            return items
+        except AIError as e:
+            last = e
+            if not e.retryable:
+                raise
+            if attempt < settings.AI_MAX_RETRIES - 1:
+                time.sleep(max(settings.AI_CALL_DELAY, 1) * (2 ** attempt) * 2)
+    raise AIError(f"AI ne {settings.AI_MAX_RETRIES} dafa koshish par bhi theek jawab nahi diya. {_scrub(last)}")
+
+
+def _ai_questions(job_id, block, ask):
+    """Job ke andar ek call: har koshish se pehle cancel check, baad mein AI_CALL_DELAY sleep."""
+    return _call_with_retry(block, ask, check=lambda: _check_stop(job_id))
+
+
+def regenerate_question(q):
+    """Ek sawal ki jagah naya sawal (isi chapter ke pages se, wohi qisam aur marks). q usi record mein badal jata hai."""
+    from .models import Question
+    book = q.book
+    if not book:
+        raise AIError("Is sawal ki kitab maujood nahi, is liye naya sawal nahi ban sakta.")
+    params = (q.generation.params if q.generation_id else None) or {}
+    try:
+        reader = PdfReader(book.file.path)
+        n_pages = len(reader.pages)
+    except Exception:
+        raise AIError("Kitab ki PDF file khul nahi saki.")
+    size = settings.PAGES_PER_CHUNK
+    m = re.match(r"^(\d+)-(\d+)$", q.source_pages or "")
+    if m:
+        s, e = int(m.group(1)), int(m.group(2))
+    elif q.chapter_id:
+        s, e = q.chapter.start_page, q.chapter.end_page
+    else:
+        s, e = 1, n_pages
+    s = min(max(s, 1), n_pages)
+    e = min(max(e, s), n_pages, s + size - 1)
+    others = list(Question.objects.filter(book=book, chapter_id=q.chapter_id, qtype=q.qtype)
+                  .exclude(pk=q.pk).order_by("-id").values_list("text", flat=True)[:60])
+    avoid = others + [q.text]
+    seen = [_norm_text(t) for t in avoid]
+    need = dict.fromkeys(TYPES, 0)
+    need[q.qtype] = 1
+    block = _content_block(reader, s, e)
+    ask = _make_ask(need, s, e, q.chapter.title if q.chapter_id else "",
+                    params.get("language", "same"), params.get("difficulty", "mixed"), avoid=avoid)
+    for _ in range(2):
+        for raw in _call_with_retry(block, ask, pause=False):
+            n = normalize_question(raw)
+            if n and n["qtype"] == q.qtype and not is_duplicate(n["text"], seen):
+                o = n["options"]
+                q.text, q.correct, q.answer_note, q.difficulty = n["text"], n["correct"], n["answer"], n["difficulty"]
+                q.option_a, q.option_b = o.get("A", "")[:300], o.get("B", "")[:300]
+                q.option_c, q.option_d = o.get("C", "")[:300], o.get("D", "")[:300]
+                q.source_pages, q.approved = f"{s}-{e}", False
+                q.save()
+                return q
+    raise AIError("AI naya alag sawal nahi bana saka. Dobara koshish karein.")
+
+
+def _make_ask(need, s, e, title, language, difficulty, avoid=None):
+    diff = "a mix of easy, medium and hard" if difficulty == "mixed" else difficulty
+    ask = (f"Create exactly {need['MCQ']} MCQ, {need['SHORT']} SHORT and {need['LONG']} LONG questions "
+           f"from these pages (pages {s}-{e}" + (f", chapter: {title}" if title else "") + f"). "
+           f"Difficulty: {diff}. {LANG.get(language, LANG['same'])} "
+           "Do not create any other number of questions. Return JSON only.")
+    if avoid:
+        ask += "\nThese questions already exist. Do NOT repeat or rephrase them:\n" + "\n".join(f"- {t[:90]}" for t in avoid[-40:])
+    elif avoid is not None:      # top-up, lekin abhi tak koi sawal save nahi hua (sab kharab nikle)
+        ask += "\nThis is a retry because the earlier questions were unusable. Do NOT repeat any earlier question; follow the JSON format exactly."
+    return ask
+
+
+def run_generation(job_id):
+    """Poori job chalao (background thread mein). Har call ke baad job update hoti hai, sawal foran save hote hain."""
+    from .models import GenerationJob, Question, Chapter
+    job = GenerationJob.objects.select_related("book", "owner").get(pk=job_id)
+    try:
+        _run(job, Question, Chapter)
+    except JobStopped:
+        row = GenerationJob.objects.filter(pk=job_id).values("status").first()
+        if row and row["status"] == GenerationJob.RUNNING:
+            n = Question.objects.filter(generation_id=job_id).count()
+            _upd(job_id, status=GenerationJob.CANCELLED, finished=timezone.now(),
+                 message=f"Kaam cancel kar diya gaya. {n} sawal ban chuke the, woh review mein maujood hain.")
+            _push(job_id, "cancelled")
+    except AIError as e:
+        n = Question.objects.filter(generation_id=job_id).count()
+        extra = f" {n} sawal ban chuke hain, 'Dobara koshish' baqi sawal banayegi." if n else ""
+        _upd(job_id, status=GenerationJob.FAILED, finished=timezone.now(), message=_scrub(e) + extra)
+        _push(job_id, "failed")
+    except Exception as e:
+        log.error("Generation job %s failed: %s", job_id, _scrub(repr(e)))
+        _upd(job_id, status=GenerationJob.FAILED, finished=timezone.now(),
+             message="Andaruni masla aaya, kaam ruk gaya. Dobara koshish karein. "
+                     f"({type(e).__name__})")
+        _push(job_id, "failed")
+    else:
+        # job asal mein 'done' hui ho tabhi (cancel/fail ki soorat mein upar ke branch push kar chuke)
+        row = GenerationJob.objects.filter(pk=job_id).values("status").first()
+        if row and row["status"] == GenerationJob.DONE:
+            _push(job_id, "done")
+
+
+def _run(job, Question, Chapter):
+    p = job.params or {}
+    ranges, counts, marks = p.get("ranges") or [], p.get("counts") or {}, p.get("marks") or {}
+    language, difficulty = p.get("language", "same"), p.get("difficulty", "mixed")
+    if not ranges or not any(counts.get(t) for t in TYPES):
+        raise AIError("Is request mein sawal ya kitab ka hissa nahi hai.")
+
+    # pehle ban chuke sawal (Retry par): dobara nahi banenge
+    have = {}
+    seen, texts_by_ri = [], {}
+    rid_to_ri = {r.get("chapter_id"): i for i, r in enumerate(ranges)}
+    for q in Question.objects.filter(generation=job).values("chapter_id", "qtype", "text"):
+        key = (q["chapter_id"], q["qtype"])
+        have[key] = have.get(key, 0) + 1
+        seen.append(_norm_text(q["text"]))
+        texts_by_ri.setdefault(rid_to_ri.get(q["chapter_id"], 0), []).append(q["text"])
+
+    targets, tasks = build_plan(ranges, counts, have)
+    total_steps = len(tasks)
+    _upd(job.pk, total_steps=max(total_steps, 1), done_steps=0,
+         message="PDF parh raha hoon..." if tasks else "Topup check ho raha hai...")
+    try:
+        reader = PdfReader(job.book.file.path)
+    except Exception:
+        raise AIError("Kitab ki PDF file khul nahi saki. Dobara upload karke dekhein.")
+
+    chapter_objs = {c.pk: c for c in Chapter.objects.filter(book=job.book)}
+    done = 0
+
+    def save(items, ri, s, e, need):
+        """Naye sawal dedupe/validate karke save karo; har type ke sirf 'need' tak. Return kitne save hue."""
+        r = ranges[ri]
+        got = dict.fromkeys(TYPES, 0)
+        rows = []
+        for raw in items:
+            q = normalize_question(raw)
+            if not q or got[q["qtype"]] >= need.get(q["qtype"], 0):
+                continue
+            if is_duplicate(q["text"], seen):
+                continue
+            seen.append(_norm_text(q["text"]))
+            texts_by_ri.setdefault(ri, []).append(q["text"])
+            got[q["qtype"]] += 1
+            o = q["options"]
+            rows.append(Question(
+                owner=job.owner, subject=job.book.subject, book=job.book,
+                chapter=chapter_objs.get(r.get("chapter_id")), generation=job, approved=False,
+                qtype=q["qtype"], text=q["text"], correct=q["correct"], answer_note=q["answer"],
+                option_a=o.get("A", "")[:300], option_b=o.get("B", "")[:300],
+                option_c=o.get("C", "")[:300], option_d=o.get("D", "")[:300],
+                marks=int(marks.get(q["qtype"]) or 1),      # marks teacher ke, AI ke nahi
+                difficulty=q["difficulty"], source_pages=f"{s}-{e}"))
+        Question.objects.bulk_create(rows)
+        for t, n in got.items():
+            key = (r.get("chapter_id"), t)
+            have[key] = have.get(key, 0) + n
+        return sum(got.values())
+
+    for t in tasks:
+        r = ranges[t["ri"]]
+        _upd(job.pk, message=f"{r['title']}: pages {t['start']}-{t['end']} se sawal ban rahe hain...")
+        _check_stop(job.pk)
+        block = _content_block(reader, t["start"], t["end"])
+        items = _ai_questions(job.pk, block,
+                              _make_ask(t["need"], t["start"], t["end"], r["title"], language, difficulty))
+        save(items, t["ri"], t["start"], t["end"], t["need"])
+        done += 1
+        _upd(job.pk, done_steps=done)
+
+    def shortage(ri):
+        cid = ranges[ri].get("chapter_id")
+        return {t: max(0, targets[ri][t] - have.get((cid, t), 0)) for t in TYPES}
+
+    # kami poori karna: har chapter ke liye ziyada se ziyada AI_TOPUP_CALLS calls
+    for ri, r in enumerate(ranges):
+        chunks = list(_chunks(r["start"], r["end"], settings.PAGES_PER_CHUNK))
+        for attempt in range(settings.AI_TOPUP_CALLS):
+            need = shortage(ri)
+            if not any(need.values()):
+                break
+            s, e = chunks[attempt % len(chunks)]
+            total_steps += 1
+            _upd(job.pk, total_steps=total_steps, message=f"{r['title']}: kami poori kar raha hoon...")
+            block = _content_block(reader, s, e)
+            items = _ai_questions(job.pk, block, _make_ask(need, s, e, r["title"], language, difficulty,
+                                                           avoid=texts_by_ri.get(ri, [])))
+            save(items, ri, s, e, need)
+            done += 1
+            _upd(job.pk, done_steps=done)
+
+    # nateeja
+    made = sum(have.get((r.get("chapter_id"), t), 0) for r in ranges for t in TYPES)
+    wanted = sum(int(counts.get(t, 0) or 0) for t in TYPES)
+    lacking = {t: sum(shortage(ri)[t] for ri in range(len(ranges))) for t in TYPES}
+    if made == 0:
+        raise AIError("AI se koi sawal nahi ban saka. Dobara koshish karein ya chhota hissa chunein.")
+    if sum(lacking.values()):
+        parts = ", ".join(f"{t} {n}" for t, n in lacking.items() if n)
+        msg = (f"{wanted} mein se {made} sawal ban sake. Kami: {parts}. "
+               "Yeh AI se nahi ban sake; review mein jaa kar naye sawal banwa sakte hain.")
+    else:
+        msg = f"Tamam {made} sawal ban gaye. Ab review karein."
+    _upd(job.pk, status="done", finished=timezone.now(), done_steps=total_steps, total_steps=total_steps, message=msg)
+
+
+# ---------------- chapters ----------------
+TOC_SYSTEM = """You read the table of contents of a school book. Reply with ONE JSON object and nothing else:
+{"chapters":[{"title":"...","printed_start_page":12}]}
+List only the real chapters / units / lessons, in book order. Skip preface, foreword, index, answers, glossary and similar.
+Use the page numbers printed in the contents list. Keep each title short and in the book's own language."""
+
+
+def _ranges_from_starts(starts, page_count):
+    """[(start_page, title)] -> [{"title","start","end"}], end = agle chapter se pehle ka page."""
+    seen, clean = set(), []
+    for page, title in sorted(starts, key=lambda x: x[0]):
+        if 1 <= page <= page_count and page not in seen and title:
+            seen.add(page)
+            clean.append((page, title.strip()[:200]))
+    out = []
+    for i, (page, title) in enumerate(clean):
+        end = clean[i + 1][0] - 1 if i + 1 < len(clean) else page_count
+        out.append({"title": title, "start": page, "end": end})
+    return out
+
+
+def _outline_level(items):
+    """Outline ki woh sab se oopar wali satah chunna jis me kam az kam 3 entries hon."""
+    entries = [i for i in items if not isinstance(i, list)]
+    if len(entries) >= 3:
+        return items
+    for i in items:
+        if isinstance(i, list) and len([x for x in i if not isinstance(x, list)]) >= 2:
+            return _outline_level(i)
+    return items
+
+
+def chapters_from_outline(reader, page_count):
+    """PDF ke bookmarks se chapters. Bookmarks na hon to []."""
+    try:
+        outline = reader.outline
+    except Exception:
+        return []
+    if not outline:
+        return []
+    starts = []
+    for item in _outline_level(outline):
+        if isinstance(item, list):
+            continue
+        try:
+            page = reader.get_destination_page_number(item) + 1
+        except Exception:
+            continue
+        starts.append((page, str(getattr(item, "title", "") or "")))
+    return _ranges_from_starts(starts, page_count)
+
+
+def chapters_from_toc_items(items, page_count, first_page_pdf=1):
+    """AI ki fehrist [{"title","printed_start_page"}] -> PDF page numbers.
+    first_page_pdf: kitab ka chhapa hua page 1 PDF ka kaun sa page hai."""
+    starts = []
+    for it in items or []:
+        try:
+            printed = int(str(it.get("printed_start_page")).strip())
+        except (ValueError, TypeError, AttributeError):
+            continue
+        starts.append((printed + int(first_page_pdf) - 1, str(it.get("title", ""))))
+    return _ranges_from_starts(starts, page_count)
+
+
+def detect_chapters(book, first_page_pdf=1):
+    """Chapters dhoondo: pehle PDF bookmarks, phir AI se fehrist. Return (list, source). Kabhi crash nahi karta."""
+    try:
+        reader = PdfReader(book.file.path)
+        n = len(reader.pages)
+    except Exception:
+        return [], ""
+    found = chapters_from_outline(reader, n)
+    if found:
+        return found, "outline"
+    try:
+        raw = _call_ai(_content_block(reader, 1, min(10, n)),
+                       "Extract the chapter list from the table of contents. Return JSON only.", system=TOC_SYSTEM)
+        a, b = raw.find("{"), raw.rfind("}")
+        items = json.loads(raw[a:b + 1]).get("chapters", [])
+    except Exception:
+        return [], ""
+    return chapters_from_toc_items(items, n, first_page_pdf), "toc"
+
+
+# ---------------- generation scope ----------------
+def resolve_scope(chapters, page_count, scope, selected_ids=(), page_from=None, page_to=None):
+    """Teacher ne kitab ka kaun sa hissa chuna? Return (ranges, error).
+    chapters: [{"id","title","start","end"}] (order me). ranges: [{"chapter_id","title","start","end"}].
+    Aadha = chapters ki tadad ka aadha (pehla aadha me bara hissa); chapters na hon to pages ka aadha."""
+    def rng(c):
+        return {"chapter_id": c["id"], "title": c["title"], "start": c["start"], "end": c["end"]}
+
+    def pages(s, e):
+        return [{"chapter_id": None, "title": f"Pages {s}-{e}", "start": s, "end": e}]
+
+    if page_count < 1:
+        return [], "Kitab ke pages nahi mile."
+    if scope == "pages":
+        if page_from is None or page_to is None:
+            return [], "Page range likhein (se aur tak)."
+        if page_from < 1 or page_to > page_count or page_from > page_to:
+            return [], f"Page range 1 se {page_count} ke darmiyan honi chahiye (se <= tak)."
+        return pages(page_from, page_to), None
+    if scope == "selected":
+        if not chapters:
+            return [], "Is kitab ke chapters nahi hain. Pehle chapters set karein ya page range chunein."
+        ids = {int(i) for i in selected_ids}
+        chosen = [c for c in chapters if c["id"] in ids]
+        if not chosen:
+            return [], "Kam az kam ek chapter select karein."
+        return [rng(c) for c in chosen], None
+    if scope not in ("whole", "first_half", "second_half"):
+        return [], "Kitab ka hissa chunein."
+    if chapters:
+        cut = (len(chapters) + 1) // 2
+        part = {"whole": chapters, "first_half": chapters[:cut], "second_half": chapters[cut:]}[scope]
+        if not part:
+            return [], "Is kitab me sirf 1 chapter hai, to 'doosra aadha' khali hai. 'Poori kitab' chunein."
+        return [rng(c) for c in part], None
+    cut = (page_count + 1) // 2
+    if scope == "whole":
+        return pages(1, page_count), None
+    if scope == "first_half":
+        return pages(1, cut), None
+    if cut + 1 > page_count:
+        return [], "Kitab me sirf 1 page hai, 'doosra aadha' khali hai."
+    return pages(cut + 1, page_count), None

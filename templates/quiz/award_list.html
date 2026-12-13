@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Award list - {{ paper.title }}</title>
+<style>
+@font-face{font-family:'UrduNastaleeq';src:url('/fonts/urdu.ttf') format('truetype');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@page{size:A4;margin:10mm}
+body{font-family:'UrduNastaleeq',Georgia,'Times New Roman',serif;max-width:800px;margin:16px auto;padding:0 12px;color:#000;background:#fff;font-size:13px}
+.head{text-align:center;margin-bottom:6px}.head img{height:44px;max-width:90px;object-fit:contain;vertical-align:middle;margin-right:8px}
+.iname{font-size:1.25rem;font-weight:bold}.ttl{font-size:1.05rem;font-weight:bold;margin:2px 0}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;font-size:.9rem;margin:4px 0 8px}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #000;padding:0 5px;text-align:center}
+th{background:#eee;font-size:.85rem;padding:3px 4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+td{height:5.6mm}td.sn{width:30px;font-size:.8rem}td.roll{width:80px}td.nm{text-align:left}
+th small{display:block;font-weight:normal}
+.bar{text-align:center;margin-bottom:10px}@media print{.bar{display:none}body{margin:0;max-width:none;padding:0}}
+</style></head><body>
+<div class="bar"><button onclick="print()">🖨 Print</button></div>
+<div class="head">{% if prof.logo %}<img src="{{ prof.logo.url }}" alt="">{% endif %}{% if prof.institute_name %}<span class="iname">{{ prof.institute_name }}</span>{% endif %}
+<div class="ttl">Marking Sheet / Award List — {{ paper.title }}</div></div>
+<div class="meta"><span><b>Subject:</b> {{ paper.subject }}</span><span><b>Class:</b> {% if paper.class_name %}{{ paper.class_name }}{% else %}__________{% endif %}</span><span><b>Date:</b> {% if paper.exam_date %}{{ paper.exam_date|date:"d M Y" }}{% else %}__________{% endif %}</span><span><b>Max marks:</b> {{ tot.marks_str }}</span></div>
+<table>
+<thead><tr><th>#</th><th>Roll No</th><th>Name</th>
+{% for sec in sections %}<th>Section {{ sec.letter }}<small>(max {{ sec.marks_str }})</small></th>{% endfor %}
+<th>Total<small>(max {{ tot.marks_str }})</small></th></tr></thead>
+<tbody>{% for i in rows %}<tr><td class="sn">{{ i }}</td><td class="roll"></td><td class="nm"></td>{% for sec in sections %}<td></td>{% endfor %}<td></td></tr>{% endfor %}</tbody>
+</table>
+</body></html>

@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Profile{% endblock %}{% block content %}
+<h1>Profile</h1>
+<div class="card">
+<p class="mut">{% if can_edit_school %}School ki maloomat printed paper ke header aur navigation bar me nazar aati hain (school ke sab teachers ke liye).{% else %}Aap apna naam badal sakte hain. School ki maloomat sirf school admin badal sakta hai.{% endif %}</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+{{ form.non_field_errors }}
+{% for f in form %}
+<label for="{{ f.id_for_label }}">{{ f.label }}</label>
+{% if f.name == "logo" and prof.logo %}<img src="{{ prof.logo.url }}" alt="Current logo" style="height:70px;max-width:160px;object-fit:contain;display:block;margin:6px 0;background:#fff;border:1px solid var(--bd);border-radius:8px;padding:4px">{% endif %}
+{{ f }}{% if f.name == "logo" %}<div class="help">PNG, JPG ya WebP, 2 MB tak.</div>{% endif %}{{ f.errors }}
+{% endfor %}
+<p><button class="btn">Save</button></p>
+</form></div>{% endblock %}

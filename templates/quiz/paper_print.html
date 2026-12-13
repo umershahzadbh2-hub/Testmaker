@@ -1,0 +1,72 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ paper.title }}</title>
+<style>
+@font-face{font-family:'UrduNastaleeq';src:url('/fonts/urdu.ttf') format('truetype');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@page{size:A4;margin:14mm}
+body{font-family:'UrduNastaleeq',Georgia,'Times New Roman',serif;line-height:1.7;max-width:780px;margin:20px auto;padding:0 16px;color:#000;background:#fff;font-size:15px}
+.inst{display:flex;align-items:center;justify-content:center;gap:14px;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:8px;text-align:center}
+.inst img{height:70px;max-width:120px;object-fit:contain}.iname{font-size:1.6rem;font-weight:bold;line-height:1.2}.isub{font-size:.85rem}
+.ttl{text-align:center;margin:6px 0 10px}.ttl .exam{font-size:.95rem;letter-spacing:.08em;text-transform:uppercase}
+.ttl h1{font-size:1.35rem;margin:2px 0}.ttl .key{display:inline-block;border:1.5px solid #000;padding:1px 10px;font-weight:bold;margin-top:4px}
+table.info{width:100%;border-collapse:collapse;margin-bottom:8px}
+table.info td{border:1px solid #000;padding:5px 8px;font-size:.92rem;width:33.33%}table.info td b{font-weight:bold}
+.stu{display:flex;gap:18px;margin:10px 0 8px}.stu span{flex:1;white-space:nowrap}.stu .f{display:inline-block;border-bottom:1px solid #000;width:calc(100% - 78px);vertical-align:bottom;height:1em}
+table.marks{border-collapse:collapse;margin:8px 0 12px;width:100%}
+table.marks th,table.marks td{border:1px solid #000;padding:4px 8px;text-align:center;font-size:.9rem}table.marks th{background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.marks td.l{text-align:left}table.marks tr.tot td{font-weight:bold}table.marks td.ob{width:22%}
+.instr{border:1px solid #000;padding:6px 10px;margin:8px 0;font-size:.9rem}
+h3{margin:14px 0 6px;border-bottom:1px solid #000;padding-bottom:2px;font-size:1.05rem}
+.sec{margin:16px 0 4px;border-bottom:1px solid #000;padding-bottom:2px;font-size:1.05rem;break-after:avoid;page-break-after:avoid}
+.qline{margin:6px 0 8px;font-weight:bold;break-after:avoid;page-break-after:avoid}.qline .rule{white-space:nowrap}
+.q{display:flex;gap:8px;margin:10px 0;break-inside:avoid;page-break-inside:avoid}.q .n{min-width:1.8em;font-weight:bold}.q .body{flex:1;min-width:0}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;margin:4px 0 0 0}
+.lines{border-bottom:1px solid #777;height:26px}.ans{color:#0a7a2a;font-weight:bold;margin-top:4px}
+.keyrow{border:1px solid #0a7a2a;color:#0a7a2a;padding:5px 9px;margin:4px 0 10px;font-weight:bold;word-spacing:6px;break-inside:avoid}
+.sign{display:flex;justify-content:space-between;margin-top:30px;font-size:.9rem}.sign span{border-top:1px solid #000;padding-top:3px;min-width:150px;text-align:center}
+.end{text-align:center;margin-top:18px;font-size:.85rem;letter-spacing:.15em}
+.bar{text-align:center;margin-bottom:10px}@media print{.bar{display:none}body{margin:0;max-width:none;padding:0}}
+@media(max-width:560px){.stu{flex-direction:column;gap:6px}table.info td{display:block;width:auto}.opts{grid-template-columns:1fr}}
+</style></head><body>
+{% if messages %}<div class="bar" style="background:#eef2ff;border:1px solid #c7d2fe;padding:8px;border-radius:6px">{% for m in messages %}<div>{{ m }}</div>{% endfor %}</div>{% endif %}
+<div class="bar"><button onclick="print()">🖨 Print / Save as PDF</button></div>
+
+{% if prof.logo or prof.institute_name %}<div class="inst">{% if prof.logo %}<img src="{{ prof.logo.url }}" alt="logo">{% endif %}<div>{% if prof.institute_name %}<div class="iname">{{ prof.institute_name }}</div>{% endif %}{% if prof.address or prof.phone %}<div class="isub">{{ prof.address }}{% if prof.address and prof.phone %} · {% endif %}{{ prof.phone }}</div>{% endif %}</div></div>{% endif %}
+
+<div class="ttl">
+{% if paper.exam_name %}<div class="exam">{{ paper.exam_name }}</div>{% endif %}
+<h1>{{ paper.title }}</h1>
+{% if key %}<div class="key">ANSWER KEY</div>{% endif %}
+</div>
+
+<table class="info">
+<tr><td><b>Subject:</b> {{ paper.subject }}</td><td><b>Class:</b> {% if paper.class_name %}{{ paper.class_name }}{% else %}__________{% endif %}</td><td><b>Date:</b> {% if paper.exam_date %}{{ paper.exam_date|date:"d M Y" }}{% else %}__________{% endif %}</td></tr>
+<tr><td><b>Time:</b> {{ paper.duration_minutes }} min</td><td><b>Total marks:</b> {{ tot.marks_str }}</td><td><b>Teacher:</b> {% if teacher_name %}{{ teacher_name }}{% else %}__________{% endif %}</td></tr>
+</table>
+
+{% if not key %}
+<div class="stu"><span>Name: <i class="f"></i></span><span>Roll No: <i class="f" style="width:calc(100% - 75px)"></i></span></div>
+<table class="marks">
+<tr><th style="text-align:left">Section</th><th>Questions</th><th>Max marks</th><th>Marks obtained</th></tr>
+{% for sec in sections %}<tr><td class="l">{{ sec.letter }} — {{ sec.title }}</td><td>{{ sec.count }}</td><td>{{ sec.marks_str }}</td><td class="ob"></td></tr>{% endfor %}
+<tr class="tot"><td class="l">Total</td><td>{{ tot.count }}</td><td>{{ tot.marks_str }}</td><td class="ob"></td></tr>
+</table>
+{% endif %}
+
+{% if paper.instructions %}<div class="instr"><b>Instructions:</b> {{ paper.instructions }}</div>{% endif %}
+
+{% for sec in sections %}
+<h3 class="sec">Section {{ sec.letter }} — {{ sec.title }}</h3>
+<p class="qline">{{ sec.instruction }} <span class="rule">{{ sec.rule }}</span></p>
+{% if key and sec.key_row %}<div class="keyrow">{{ sec.key_row }}</div>{% endif %}
+{% for it in sec.items %}<div class="q" dir="auto"><span class="n">{{ it.n }}.</span><div class="body">
+<div>{{ it.text|linebreaksbr }}{% if sec.mixed %} <small>[{{ it.marks }}]</small>{% endif %}</div>
+{% if sec.code == 'MCQ' %}<div class="opts">{% for k,v in it.options %}<span dir="auto">({{ k }}) {{ v }}</span>{% endfor %}</div>
+{% if key %}<div class="ans">Answer: {{ it.correct }}</div>{% endif %}
+{% elif key %}<div class="ans" dir="auto">{{ it.answer|default:"—"|linebreaksbr }}</div>
+{% else %}{% for l in it.line_range %}<div class="lines"></div>{% endfor %}{% endif %}
+</div></div>{% endfor %}
+{% endfor %}
+
+<div class="end">— END OF PAPER —</div>
+{% if not key %}<div class="sign"><span>Invigilator</span><span>Checked by</span><span>Parent / Guardian</span></div>{% endif %}
+</body></html>

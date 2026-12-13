@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% block title %}Chapters{% endblock %}{% block content %}
+<style>
+.chrow{display:grid;grid-template-columns:1fr 80px 80px;gap:8px;align-items:end}
+.chrow .act{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+@media(min-width:640px){.chrow{grid-template-columns:1fr 90px 90px auto}.chrow .act{grid-column:auto}}
+.chrow label{margin:0 0 3px;font-size:.8rem;color:var(--mut);font-weight:400}
+</style>
+<p><a href="{% url 'book_detail' book.pk %}">&larr; {{ book.title }}</a></p>
+<h1>📑 Chapters</h1>
+<p class="mut">{{ book.page_count }} pages ki kitab. Page numbers PDF ke page numbers hain (1 se {{ book.page_count }}).</p>
+
+{% if is_school_admin %}<div class="card"><h2>Auto-detect</h2>
+<p class="help">Pehle PDF ke bookmarks dekhe jate hain, na hon to AI fehrist (contents) parhta hai. Yeh sab mojooda chapters ki list badal deta hai.</p>
+<form method="post" action="{% url 'chapters_detect' book.pk %}"{% if chapters %} onsubmit="return confirm('Mojooda chapters hat kar nayi list banegi. Theek hai?')"{% endif %}>{% csrf_token %}
+<label>Kitab ka chhapa hua page 1, PDF ka kaun sa page hai? <span class="mut">(sirf fehrist wale tareeqe ke liye; aam tor par 1)</span></label>
+<input type="number" name="first_page" value="1" min="1" max="{{ book.page_count }}" style="max-width:140px">
+<p><button class="btn">🔍 Chapters dhoondein</button></p></form></div>
+
+{% endif %}<div class="card"><h2>Chapters ({{ chapters|length }})</h2>
+{% for c in chapters %}
+<div style="padding:10px 0;border-top:1px solid var(--bd)">
+<div class="mut" style="margin-bottom:4px">{{ forloop.counter }}. &middot; {{ c.page_count }} pages</div>
+{% if not is_school_admin %}<div>{{ c.title }} <span class="mut">· pages {{ c.start_page }}-{{ c.end_page }}</span></div>{% else %}<form method="post" action="{% url 'chapter_edit' book.pk c.pk %}" class="chrow">{% csrf_token %}
+<div><label>Naam</label><input name="title" value="{{ c.title }}" maxlength="200" required></div>
+<div><label>Se</label><input type="number" name="start_page" value="{{ c.start_page }}" min="1" max="{{ book.page_count }}" required></div>
+<div><label>Tak</label><input type="number" name="end_page" value="{{ c.end_page }}" min="1" max="{{ book.page_count }}" required></div>
+<div class="act"><button class="btn">Save</button>
+<button class="btn red" formaction="{% url 'chapter_delete' book.pk c.pk %}" formnovalidate onclick="return confirm('Yeh chapter hata dein?')">Delete</button></div>
+</form>{% endif %}</div>
+{% empty %}<p class="mut">Abhi koi chapter nahi. Upar se auto-detect karein ya neeche khud likhein. Chapters ke baghair bhi aap page range se sawal bana sakte hain.</p>{% endfor %}</div>
+
+{% if is_school_admin %}<div class="card"><h2>Chapter add karein</h2>
+<form method="post" action="{% url 'chapter_add' book.pk %}" class="chrow">{% csrf_token %}
+<div><label>Naam</label><input name="title" maxlength="200" placeholder="Chapter 1: ..." required></div>
+<div><label>Se</label><input type="number" name="start_page" min="1" max="{{ book.page_count }}" required></div>
+<div><label>Tak</label><input type="number" name="end_page" min="1" max="{{ book.page_count }}" required></div>
+<div class="act"><button class="btn">+ Add</button></div></form></div>
+{% endif %}
+{% endblock %}

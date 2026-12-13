@@ -1,0 +1,12 @@
+Django>=4.2,<7.0
+pypdf>=4.0,<7.0
+# sirf agar Claude (Anthropic) use karna ho:
+# anthropic>=0.40,<1.0
+Pillow>=10.0,<13.0
+reportlab>=4.0,<6.0
+# optional: Urdu text PDF me (fonts/ folder me koi Urdu .ttf bhi rakhein)
+# arabic-reshaper>=3.0,<4.0
+# python-bidi>=0.5,<1.0
+# Teacher app push (T11): FCM HTTP v1. Na hon to push band rehti hai, baqi sab chalta hai.
+google-auth>=2.20,<3.0
+requests>=2.31,<3.0

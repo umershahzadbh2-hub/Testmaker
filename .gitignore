@@ -1,0 +1,9 @@
+.env
+.secret_key
+db.sqlite3
+media/
+__pycache__/
+*.pyc
+.cache/
+build_app/
+teacher_app/assets/

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Paper banayein{% endblock %}{% block content %}
+<p><a href="{% url 'job_review' job.pk %}">&larr; Review</a></p>
+<h1>Paper banayein</h1>
+<div class="card"><p><b>{{ n }}</b> approved sawal · <b>{{ marks }}</b> marks{% if target %} (target {{ target }}){% endif %}</p>
+{% if pending %}<p class="help">⚠ {{ pending }} sawal abhi pending hain, woh paper mein nahi aayenge. Chahein to pehle review mein approve kar lein.</p>{% endif %}
+{% if target and marks != target %}<p class="help">⚠ Approved marks target se alag hain. Paper edit page par sawal badal sakte hain.</p>{% endif %}</div>
+<div class="card"><form method="post">{% csrf_token %}{{ form.non_field_errors }}
+{% for f in form %}<label>{{ f.label }}</label>{{ f }}{{ f.errors }}{% endfor %}
+<p><button class="btn">Paper banayein</button></p></form></div>{% endblock %}

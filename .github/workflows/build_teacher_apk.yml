@@ -1,0 +1,87 @@
+name: Build Teacher APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "teacher_app/**"
+      - ".github/workflows/build_teacher_apk.yml"
+      - "webfonts/**"
+
+env:
+  # ---- yahan ek jagah se badlein ----
+  APP_ID: com.testmaker.teacher.app            # placeholder
+  APP_NAME: Teacher App                        # placeholder
+  API_BASE: ${{ secrets.TEACHER_API_BASE || 'https://your-server.example.com' }}   # server ka address
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Android project banao (flutter create) aur apna code upar rakho
+        run: |
+          flutter create --org com.testmaker.teacher --project-name teacher_app --platforms android build_app
+          rm -rf build_app/test build_app/lib
+          cp -r teacher_app/lib build_app/lib
+          cp teacher_app/pubspec.yaml build_app/pubspec.yaml
+
+      - name: Urdu font copy aur size check
+        run: |
+          mkdir -p build_app/assets/fonts
+          cp webfonts/JameelNooriNastaleeq.ttf build_app/assets/fonts/JameelNooriNastaleeq.ttf
+          ls -lh build_app/assets/fonts/
+
+      - name: Android patch (app id, naam, permissions, push)
+        env:
+          # Firebase > Project settings > Android app > google-services.json ka poora matn. Na ho to app bina push ke banti hai.
+          GOOGLE_SERVICES_JSON_TEACHER: ${{ secrets.GOOGLE_SERVICES_JSON_TEACHER }}
+        run: |
+          GS_ARG=""
+          if [ -n "$GOOGLE_SERVICES_JSON_TEACHER" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_TEACHER" > "$RUNNER_TEMP/gs.json"
+            GS_ARG="$RUNNER_TEMP/gs.json"
+            echo "Push: ON (google-services.json mila)"
+          else
+            echo "Push: OFF (secret GOOGLE_SERVICES_JSON_TEACHER nahi mila)"
+          fi
+          python3 teacher_app/tool/patch_android.py build_app "$APP_ID" "$APP_NAME" $GS_ARG
+          rm -f "$RUNNER_TEMP/gs.json"
+
+      - name: Icon aur launch rang
+        run: |
+          pip install --quiet pillow
+          python3 teacher_app/tool/make_icon.py build_app
+
+      - name: Packages
+        working-directory: build_app
+        run: flutter pub get
+
+      - name: Analyze (galtiyan hon to yahin pata chale)
+        working-directory: build_app
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: APK build
+        working-directory: build_app
+        run: flutter build apk --release --dart-define=API_BASE="$API_BASE"
+
+      - name: APK ka size
+        run: ls -lh build_app/build/app/outputs/flutter-apk/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teacher-apk
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

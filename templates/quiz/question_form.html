@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block content %}
+<h1>{% if obj %}Edit{% else %}Add{% endif %} question</h1>
+<div class="card"><form method="post">{% csrf_token %}
+{{ form.non_field_errors }}
+{% for f in form %}<div id="w_{{ f.name }}"><label>{{ f.label }}</label>{{ f }}{{ f.errors }}</div>{% endfor %}
+<p><button class="btn">Save</button> <button class="btn sec" name="save_add">Save &amp; add another</button></p>
+</form></div>
+<script>
+const t=document.getElementById('id_qtype');
+function sync(){const m=t.value==='MCQ';
+['option_a','option_b','option_c','option_d','correct'].forEach(n=>document.getElementById('w_'+n).style.display=m?'':'none');
+document.getElementById('w_answer_note').style.display=m?'none':'';}
+t.addEventListener('change',sync);sync();
+</script>{% endblock %}

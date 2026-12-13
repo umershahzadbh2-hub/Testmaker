@@ -1,0 +1,124 @@
+name: Build Teacher Release (signed AAB + APK)
+
+on:
+  workflow_dispatch:
+
+env:
+  # ---- yahan ek jagah se badlein ----
+  APP_ID: com.testmaker.teacher.app            # placeholder
+  APP_NAME: Teacher App                        # placeholder
+  API_BASE: ${{ secrets.TEACHER_API_BASE || 'https://your-server.example.com' }}   # server ka address
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Android project banao (flutter create) aur apna code upar rakho
+        run: |
+          flutter create --org com.testmaker.teacher --project-name teacher_app --platforms android build_app
+          rm -rf build_app/test build_app/lib
+          cp -r teacher_app/lib build_app/lib
+          cp teacher_app/pubspec.yaml build_app/pubspec.yaml
+
+      - name: Urdu font copy aur size check
+        run: |
+          mkdir -p build_app/assets/fonts
+          cp webfonts/JameelNooriNastaleeq.ttf build_app/assets/fonts/JameelNooriNastaleeq.ttf
+          ls -lh build_app/assets/fonts/
+
+      - name: Android patch (app id, naam, permissions, push)
+        env:
+          # Firebase > Project settings > Android app > google-services.json ka poora matn. Na ho to app bina push ke banti hai.
+          GOOGLE_SERVICES_JSON_TEACHER: ${{ secrets.GOOGLE_SERVICES_JSON_TEACHER }}
+        run: |
+          GS_ARG=""
+          if [ -n "$GOOGLE_SERVICES_JSON_TEACHER" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_TEACHER" > "$RUNNER_TEMP/gs.json"
+            GS_ARG="$RUNNER_TEMP/gs.json"
+            echo "Push: ON (google-services.json mila)"
+          else
+            echo "Push: OFF (secret GOOGLE_SERVICES_JSON_TEACHER nahi mila)"
+          fi
+          python3 teacher_app/tool/patch_android.py build_app "$APP_ID" "$APP_NAME" $GS_ARG
+          rm -f "$RUNNER_TEMP/gs.json"
+
+      - name: Icon aur launch rang
+        run: |
+          pip install --quiet pillow
+          python3 teacher_app/tool/make_icon.py build_app
+
+      - name: Server ka address check (placeholder par release nahi banegi)
+        run: |
+          case "$API_BASE" in
+            *example.com*|"") echo "API_BASE abhi placeholder hai. Secret TEACHER_API_BASE mein asli https:// address daalein."; exit 1;;
+          esac
+
+      - name: Keystore (GitHub secrets se)
+        env:
+          TEACHER_KEYSTORE_BASE64: ${{ secrets.TEACHER_KEYSTORE_BASE64 }}
+          TEACHER_KEYSTORE_PASSWORD: ${{ secrets.TEACHER_KEYSTORE_PASSWORD }}
+          TEACHER_KEY_ALIAS: ${{ secrets.TEACHER_KEY_ALIAS }}
+          TEACHER_KEY_PASSWORD: ${{ secrets.TEACHER_KEY_PASSWORD }}
+        run: |
+          for v in TEACHER_KEYSTORE_BASE64 TEACHER_KEYSTORE_PASSWORD TEACHER_KEY_ALIAS TEACHER_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "SECRET NAHI MILA: $v (Settings > Secrets > Actions mein daalein)"; exit 1; fi
+          done
+          printf '%s' "$TEACHER_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/teacher.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/teacher.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$TEACHER_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$TEACHER_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$TEACHER_KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "::add-mask::$TEACHER_KEYSTORE_PASSWORD"
+          echo "::add-mask::$TEACHER_KEY_PASSWORD"
+          python3 teacher_app/tool/patch_signing.py build_app
+
+      - name: Packages
+        working-directory: build_app
+        run: flutter pub get
+
+      - name: Analyze (galtiyan hon to yahin pata chale)
+        working-directory: build_app
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: AAB build (Play Store) + signed APK
+        working-directory: build_app
+        run: |
+          flutter build appbundle --release --obfuscate --split-debug-info=build/symbols --dart-define=API_BASE="$API_BASE"
+          flutter build apk --release --obfuscate --split-debug-info=build/symbols --dart-define=API_BASE="$API_BASE"
+
+      - name: Size aur signature check
+        run: |
+          ls -lh build_app/build/app/outputs/bundle/release/ build_app/build/app/outputs/flutter-apk/
+          keytool -printcert -jarfile build_app/build/app/outputs/flutter-apk/app-release.apk | head -8
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teacher-aab
+          path: build_app/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teacher-apk-signed
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      # Crash report parhne ke liye (Play Console mein deobfuscation): sambhal kar rakhein, repo mein nahi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teacher-symbols
+          path: build_app/build/symbols
+          if-no-files-found: warn

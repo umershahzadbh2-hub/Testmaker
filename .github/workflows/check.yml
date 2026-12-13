@@ -1,0 +1,106 @@
+name: Check (push par jaanch)
+
+# Har push/PR par chhoti jaanch (taqreeban 3-4 minute): workflow files, scripts aur Django.
+# Server chalane se pehle galti pakar leti hai. Yeh server nahi chalati aur koi secret istemal nahi karti.
+# Flutter jaanch sirf "Run workflow" se haath se chalti hai.
+
+on:
+  push:
+    paths-ignore: ["**.md", "SETUP_INSTRUCTIONS.txt"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  files:
+    name: Workflow aur scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Workflow YAML parhne ke qabil hai?
+        run: |
+          pip install pyyaml -q
+          python - <<'PY'
+          import glob, sys, yaml
+          bad = 0
+          for f in sorted(glob.glob(".github/workflows/*.yml")):
+              try:
+                  yaml.safe_load(open(f, encoding="utf-8"))
+                  print("OK ", f)
+              except Exception as e:
+                  bad += 1
+                  print("ERR", f, e)
+          sys.exit(1 if bad else 0)
+          PY
+
+      - name: Shell scripts (syntax + shellcheck)
+        run: |
+          for f in scripts/*.sh; do bash -n "$f" && echo "syntax OK $f"; done
+          shellcheck -S warning scripts/*.sh
+
+  django:
+    name: Django jaanch aur tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEBUG: "0"
+      ALLOWED_HOSTS: "localhost,127.0.0.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Python files compile hoti hain?
+        run: python -m compileall -q quiz testmaker manage.py
+
+      - name: manage.py check
+        run: python manage.py check
+
+      - name: Migrations poori hain? (model badla par migration reh to nahi gayi)
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Tests
+        run: python manage.py test --noinput
+
+  flutter:
+    name: Flutter app (sirf haath se chalane par, salahi)
+    if: github.event_name == 'workflow_dispatch'   # push par nahi: minute bachane ke liye (APK build alag chalti hai)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: teacher_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Urdu font ki jagah (sirf jaanch ke liye khali file)
+        run: |
+          mkdir -p assets/fonts
+          cp ../webfonts/JameelNooriNastaleeq.ttf assets/fonts/JameelNooriNastaleeq.ttf
+
+      - run: flutter pub get
+
+      - name: flutter analyze (sirf galtiyan)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: flutter test
+        run: flutter test

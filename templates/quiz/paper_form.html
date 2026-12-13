@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block content %}
+<h1>New paper / test</h1>
+<div class="card"><form method="post">{% csrf_token %}
+{{ form.non_field_errors }}
+{% for f in form %}
+{% if f.name == 'is_online' or f.name == 'shuffle' %}<label style="display:flex;gap:8px">{{ f }} {{ f.label }}</label>
+{% else %}<label>{{ f.label }}</label>{{ f }}{% if f.help_text %}<div class="help">{{ f.help_text }}</div>{% endif %}{{ f.errors }}{% endif %}
+{% endfor %}
+<p><button class="btn">Create</button></p></form></div>{% endblock %}
