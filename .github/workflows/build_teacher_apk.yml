@@ -84,7 +84,22 @@ jobs:
         working-directory: build_app
         run: |
           set -o pipefail
-          flutter build apk --release --dart-define=API_BASE="$API_BASE" 2>&1 | tee ../build.log
+          : > ../build.log
+          OK=0
+          # Pehle jaisa hai waisa; "newer compileSdk" ka error aaye to khud 36, phir 37 laga kar dobara koshish
+          for SDK in "" 36 37; do
+            if [ -n "$SDK" ]; then
+              echo "=== compileSdk $SDK laga kar dobara build ===" | tee -a ../build.log
+              python3 ../teacher_app/tool/set_compile_sdk.py . "$SDK"
+            fi
+            if flutter build apk --release --dart-define=API_BASE="$API_BASE" 2>&1 | tee -a ../build.log; then
+              OK=1
+              [ -n "$SDK" ] && echo "::notice title=APK ban gayi::compileSdk $SDK se (workflow mein COMPILE_SDK pakka karne ke liye mujhe batayen)"
+              break
+            fi
+            grep -q "newer compileSdk" ../build.log || break   # koi aur error ho to dobara nahi
+          done
+          [ "$OK" = 1 ]
 
       - name: Build fail hua to wajah Summary mein
         if: failure()

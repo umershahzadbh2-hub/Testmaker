@@ -164,4 +164,5 @@ def main():
     print(f"OK: id={app_id} naam={app_name} push={'on' if gs_path else 'off'}")
 
 
-main()
+if __name__ == "__main__":
+    main()
