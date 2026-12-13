@@ -82,9 +82,25 @@ def _call_anthropic(block, ask, system=None):
     return "".join(b.text for b in msg.content if b.type == "text")
 
 
-def _call_gemini(block, ask, system=None):
-    if not settings.GEMINI_API_KEY:
-        raise AIError("GEMINI_API_KEY set nahi hai. .env file mein key likhein.")
+def _gemini_key():
+    """(key, school_ki_apni_hai). Maujooda AI context ke school ki key pehle; na ho to global GEMINI_API_KEY."""
+    sid = aiusage.current().get("school_id")
+    if sid:
+        try:
+            from .models import School
+            key = School.objects.get(pk=sid).gemini_api_key
+            if key:
+                return key, True
+        except Exception as e:          # school ki key parhne mein masla ho to global key par chalo
+            log.warning("School Gemini key parhne mein masla: %s", type(e).__name__)
+    return settings.GEMINI_API_KEY, False
+
+
+def _call_gemini(block, ask, system=None, key=None, own_key=False):
+    if key is None:
+        key, own_key = _gemini_key()
+    if not key:
+        raise AIError("Gemini key set nahi hai. School ki key admin mein likhein ya .env mein GEMINI_API_KEY likhein.")
     kind, data = block
     part = {"text": data} if kind == "text" else {"inlineData": {"mimeType": "application/pdf", "data": data}}
     body = {
@@ -94,7 +110,7 @@ def _call_gemini(block, ask, system=None):
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent"
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers={
-        "Content-Type": "application/json", "x-goog-api-key": settings.GEMINI_API_KEY})
+        "Content-Type": "application/json", "x-goog-api-key": key})
     try:
         with urllib.request.urlopen(req, timeout=180) as r:
             res = json.loads(r.read())
@@ -106,7 +122,8 @@ def _call_gemini(block, ask, system=None):
             pass
         retry = e.code == 429 or e.code >= 500
         if e.code in (400, 401, 403):
-            raise AIError(f"Gemini ne request qabool nahi ki (error {e.code}). API key check karein. {detail}")
+            who = "Is school ki apni Gemini key" if own_key else "Gemini API key"
+            raise AIError(f"Gemini ne request qabool nahi ki (error {e.code}). {who} check karein. {detail}")
         raise AIError(f"Gemini error {e.code}. {detail}", retryable=retry)
     um = res.get("usageMetadata") or {}
     aiusage.record("gemini", settings.GEMINI_MODEL, um.get("promptTokenCount", 0),
@@ -120,8 +137,9 @@ def _call_gemini(block, ask, system=None):
 def _call_ai(block, ask, system=None):
     """Provider switch. Har ghalti AIError ban kar aati hai (retryable ya nahi)."""
     try:
-        if settings.AI_PROVIDER == "gemini":
-            return _call_gemini(block, ask, system)
+        key, own_key = _gemini_key()
+        if settings.AI_PROVIDER == "gemini" or own_key:      # school ki apni Gemini key ho to Gemini hi chalega
+            return _call_gemini(block, ask, system, key=key, own_key=own_key)
         return _call_anthropic(block, ask, system)
     except AIError:
         raise
@@ -720,8 +738,14 @@ def detect_chapters(book, first_page_pdf=1):
     if found:
         return found, "outline"
     try:
-        raw = _call_ai(_content_block(reader, 1, min(10, n)),
-                       "Extract the chapter list from the table of contents. Return JSON only.", system=TOC_SYSTEM)
+        from .access import school_of
+        try:
+            sid = school_of(book.owner).pk
+        except Exception:
+            sid = None
+        with aiusage.context(school_id=sid, user_id=book.owner_id, kind="generate"):
+            raw = _call_ai(_content_block(reader, 1, min(10, n)),
+                           "Extract the chapter list from the table of contents. Return JSON only.", system=TOC_SYSTEM)
         a, b = raw.find("{"), raw.rfind("}")
         items = json.loads(raw[a:b + 1]).get("chapters", [])
     except Exception:

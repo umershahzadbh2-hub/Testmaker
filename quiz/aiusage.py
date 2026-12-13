@@ -35,6 +35,11 @@ def context(school_id=None, user_id=None, job_id=None, kind=AIUsage.GENERATE):
         _local.ctx = prev
 
 
+def current():
+    """Maujooda AI context ({school_id, user_id, job_id, kind}); context na ho to khali dict."""
+    return dict(getattr(_local, "ctx", None) or {})
+
+
 def prices(provider):
     """(input, output) USD per 1M tokens."""
     return Decimal(str(settings.AI_PRICES.get(provider, (0, 0))[0])), Decimal(str(settings.AI_PRICES.get(provider, (0, 0))[1]))

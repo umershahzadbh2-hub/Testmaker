@@ -240,10 +240,27 @@ class School(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     logo = models.ImageField(upload_to="logos/", blank=True)
     default_template = models.CharField(max_length=20, blank=True)
+    # Is school ki apni Gemini key (encrypted). Khali ho to .env wali global GEMINI_API_KEY use hoti hai.
+    gemini_key_enc = models.TextField(blank=True, editable=False)
     created = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
+
+    @property
+    def gemini_api_key(self):
+        """Decrypt ki hui key ("" agar na ho ya parhi na ja sake)."""
+        from . import secrets_box
+        return secrets_box.decrypt(self.gemini_key_enc)
+
+    @gemini_api_key.setter
+    def gemini_api_key(self, value):
+        from . import secrets_box
+        self.gemini_key_enc = secrets_box.encrypt(value)
+
+    @property
+    def has_own_gemini_key(self):
+        return bool(self.gemini_key_enc)
 
     @property
     def institute_name(self):

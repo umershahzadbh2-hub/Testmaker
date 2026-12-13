@@ -164,7 +164,9 @@ TEACHER_SUPPORT_TEXT = os.environ.get("TEACHER_SUPPORT_TEXT", "")
 TEACHER_SUPPORT_PHONE = os.environ.get("TEACHER_SUPPORT_PHONE", "")
 TEACHER_SUPPORT_EMAIL = os.environ.get("TEACHER_SUPPORT_EMAIL", "")
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")     # global/default key (jis school ki apni key na ho)
+# Schools ki apni Gemini keys DB mein is key se encrypt hoti hain (na ho to SECRET_KEY use hoti hai). Ek dafa likh kar mehfooz rakhein.
+FIELD_ENCRYPTION_KEY = os.environ.get("FIELD_ENCRYPTION_KEY", "")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # "gemini" ya "anthropic"; default: jiski key set ho
 AI_PROVIDER = os.environ.get("AI_PROVIDER") or ("gemini" if GEMINI_API_KEY else "anthropic")

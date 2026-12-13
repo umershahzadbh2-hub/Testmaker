@@ -3,7 +3,8 @@ name: Test Maker Deploy
 # Push ya "Run workflow" se site live. 5h10m par khud dobara chalti hai; band karne ke liye run Cancel karein.
 # Secrets: TUNNEL_TOKEN, TUNNEL_HOSTNAME, BACKUP_SECRET_KEY, DJANGO_SECRET_KEY, GEMINI_API_KEY,
 #          ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_SCHOOL_NAME (optional), FCM_SERVICE_ACCOUNT_JSON (optional)
-# Variables: ALLOW_FRESH_DB (sirf pehli dafa), ALLOW_DESTRUCTIVE_MIGRATIONS, USE_CELERY (0 = worker band)
+# Variables: ALLOW_FRESH_DB (sirf pehli dafa), ALLOW_DESTRUCTIVE_MIGRATIONS, USE_CELERY (0 = worker band),
+#            GEMINI_PRICE_IN, GEMINI_PRICE_OUT, USD_TO_PKR (AI kharche ka hisaab; khali = default)
 
 on:
   push:
@@ -42,6 +43,9 @@ jobs:
       USE_CELERY: ${{ vars.USE_CELERY || '1' }}
       SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_PRICE_IN: ${{ vars.GEMINI_PRICE_IN }}          # khali ho to settings ki default qeemat
+      GEMINI_PRICE_OUT: ${{ vars.GEMINI_PRICE_OUT }}
+      USD_TO_PKR: ${{ vars.USD_TO_PKR }}
       FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
       TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
       BACKUP_SECRET_KEY: ${{ secrets.BACKUP_SECRET_KEY }}

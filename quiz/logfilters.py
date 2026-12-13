@@ -16,8 +16,10 @@ _PATTERNS = [
 
 def redact(msg):
     msg = str(msg)
+    from . import secrets_box          # schools ki apni keys (jo is process mein istemal hui hon)
     for k in (getattr(settings, "GEMINI_API_KEY", ""), getattr(settings, "ANTHROPIC_API_KEY", ""),
-              getattr(settings, "SECRET_KEY", "")):
+              getattr(settings, "SECRET_KEY", ""), getattr(settings, "FIELD_ENCRYPTION_KEY", ""),
+              *secrets_box.known()):
         if k and len(k) > 6:
             msg = msg.replace(k, "***")
     for p in _PATTERNS[:2]:

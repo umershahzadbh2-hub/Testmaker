@@ -1,10 +1,90 @@
-from django.contrib import admin
+import json
+import urllib.error
+import urllib.request
+
+from django import forms
+from django.contrib import admin, messages
 from django.utils import timezone
+
+from . import secrets_box
 
 from .models import Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob, School, Plan, Subscription, AIUsage
 
-for m in (Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob, School):
+for m in (Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob):
     admin.site.register(m)
+
+
+class SchoolAdminForm(forms.ModelForm):
+    """School ki maloomat + uski apni Gemini API key (encrypted save hoti hai, dobara screen par nahi aati)."""
+    new_gemini_api_key = forms.CharField(
+        label="Gemini API key (is school ki)", required=False,
+        widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password", "size": 50}),
+        help_text="Nayi key likhein. Khali chhorein to maujooda key (ya global key) waisi hi rahegi.")
+    clear_gemini_api_key = forms.BooleanField(
+        label="Is school ki apni key hata do (global key use hogi)", required=False)
+
+    class Meta:
+        model = School
+        fields = ["name", "address", "phone", "logo", "default_template"]
+
+    def clean_new_gemini_api_key(self):
+        key = (self.cleaned_data.get("new_gemini_api_key") or "").strip()
+        if key and (len(key) < 20 or any(c.isspace() for c in key)):
+            raise forms.ValidationError("Yeh Gemini API key nahi lagti (bohat chhoti hai ya space hai). Dobara copy karein.")
+        return key
+
+    def save(self, commit=True):
+        school = super().save(commit=False)
+        if self.cleaned_data.get("clear_gemini_api_key"):
+            school.gemini_api_key = ""
+        elif self.cleaned_data.get("new_gemini_api_key"):
+            school.gemini_api_key = self.cleaned_data["new_gemini_api_key"]
+        if commit:
+            school.save()
+            self._save_m2m()
+        return school
+
+
+@admin.register(School)
+class SchoolAdmin(admin.ModelAdmin):
+    form = SchoolAdminForm
+    list_display = ("name", "phone", "has_own_key", "created")
+    search_fields = ("name",)
+    readonly_fields = ("gemini_key_status",)
+    fields = ("name", "address", "phone", "logo", "default_template",
+              "gemini_key_status", "new_gemini_api_key", "clear_gemini_api_key")
+    actions = ["test_gemini_keys"]
+
+    @admin.display(boolean=True, description="Apni Gemini key")
+    def has_own_key(self, obj):
+        return obj.has_own_gemini_key
+
+    @admin.display(description="Maujooda Gemini key")
+    def gemini_key_status(self, obj):
+        if not obj or not obj.pk or not obj.has_own_gemini_key:
+            return "Apni key nahi: global GEMINI_API_KEY use hoti hai."
+        key = obj.gemini_api_key
+        if not key:
+            return "Key saved hai magar parhi nahi ja sakti (FIELD_ENCRYPTION_KEY/SECRET_KEY badli?). Nayi key likhein."
+        return f"Apni key lagi hui hai: {secrets_box.mask(key)}"
+
+    @admin.action(description="Chuni hui schools ki Gemini key test karo")
+    def test_gemini_keys(self, request, queryset):
+        for school in queryset:
+            key = school.gemini_api_key
+            if not key:
+                self.message_user(request, f"{school.name}: apni key nahi (global key use hogi).", messages.WARNING)
+                continue
+            req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+                                         headers={"x-goog-api-key": key})
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    json.loads(r.read())
+                self.message_user(request, f"{school.name}: key theek hai.", messages.SUCCESS)
+            except urllib.error.HTTPError as e:
+                self.message_user(request, f"{school.name}: key qabool nahi hui (error {e.code}).", messages.ERROR)
+            except Exception as e:
+                self.message_user(request, f"{school.name}: test nahi ho saka ({type(e).__name__}).", messages.ERROR)
 
 
 @admin.register(Plan)
