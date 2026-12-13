@@ -299,7 +299,8 @@ def refresh_job_state(job):
     if job.started and timezone.now() - job.started > timedelta(minutes=settings.JOB_TIMEOUT_MINUTES):
         reason = (f"Kaam {settings.JOB_TIMEOUT_MINUTES} minute se zyada chala, is liye failed mana gaya. "
                   "Jo sawal ban chuke hain woh mehfooz hain. 'Dobara koshish' dabayein.")
-    elif job.pk not in _RUNNING:
+    elif not getattr(settings, "USE_CELERY", False) and job.pk not in _RUNNING:
+        # (Celery mode mein job doosre process mein chalti hai, is liye _RUNNING yahan kuch nahi batata.)
         reason = ("Server dobara chalne ki wajah se kaam beech mein ruk gaya. "
                   "Jo sawal ban chuke hain woh mehfooz hain. 'Dobara koshish' dabayein.")
     if reason:
@@ -311,6 +312,8 @@ def refresh_job_state(job):
 def start_job(job_id, run_async=True):
     """Job shuru (ya dobara shuru) karo. False agar job pehle se chal rahi hai ya shuru nahi ho sakti."""
     from .models import GenerationJob
+    if run_async and getattr(settings, "USE_CELERY", False):
+        return _enqueue_job(job_id)
     with _LOCK:
         if job_id in _RUNNING:
             return False
@@ -325,6 +328,48 @@ def start_job(job_id, run_async=True):
         threading.Thread(target=_thread_main, args=(job_id,), daemon=True).start()
     else:
         _thread_main(job_id)
+    return True
+
+
+def _enqueue_job(job_id):
+    """Celery mode: job ko line (queue) mein daalo. Asal kaam worker karta hai (run_queued_job).
+    False agar job pehle se chal rahi hai ya khatam ho chuki hai."""
+    from .models import GenerationJob
+    n = GenerationJob.objects.filter(
+        pk=job_id, status__in=[GenerationJob.QUEUED, GenerationJob.FAILED, GenerationJob.CANCELLED]
+    ).update(status=GenerationJob.QUEUED, cancel_requested=False, started=None, finished=None,
+             message="Line mein hai, worker ka intezar...", done_steps=0, total_steps=0)
+    if not n:
+        return False
+    try:
+        from .tasks import run_generation_task
+        run_generation_task.apply_async(args=[job_id], retry=True,
+                                        retry_policy={"max_retries": 2, "interval_start": 0.5, "interval_step": 0.5})
+    except Exception as e:                      # Redis band ho ya celery install na ho: job ko saaf message ke saath fail karo
+        log.error("Job %s line mein nahi daali ja saki: %s", job_id, _scrub(repr(e)))
+        _upd(job_id, status=GenerationJob.FAILED, finished=timezone.now(),
+             message="Kaam ki line (Redis) se rabta nahi ho saka. Admin se kahein ke Redis aur worker chalayein, "
+                     "phir 'Dobara koshish' dabayein.")
+    return True
+
+
+def run_queued_job(job_id, redelivered=False):
+    """Worker ke andar: job ko QUEUED se RUNNING karo (ek hi worker kamyab hota hai) aur chalao.
+    redelivered=True: pichla worker beech mein mar gaya tha, RUNNING job wahin se dobara uthao
+    (jo sawal ban chuke hain unhein run_generation dobara nahi banata)."""
+    from .models import GenerationJob
+    claim = GenerationJob.objects.filter(pk=job_id, status=GenerationJob.QUEUED).update(
+        status=GenerationJob.RUNNING, cancel_requested=False, started=timezone.now(), finished=None,
+        message="Shuru ho raha hai...", done_steps=0, total_steps=0)
+    if not claim and redelivered:
+        claim = GenerationJob.objects.filter(pk=job_id, status=GenerationJob.RUNNING, cancel_requested=False).update(
+            started=timezone.now(), message="Worker dobara shuru hua, kaam jaari hai...")
+    if not claim:
+        return False                            # cancel ho gayi, pehle hi chal rahi hai ya khatam: kuch na karo
+    try:
+        run_generation(job_id)
+    finally:
+        connections.close_all()
     return True
 
 

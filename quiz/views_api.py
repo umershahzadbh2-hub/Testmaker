@@ -6,6 +6,7 @@ Phase T5: chapters (list, add, edit, delete, auto-detect preview, replace).
 Phase T6-A: sawal generate (job banana + shuru) aur jobs (list, detail, status, start/retry, cancel).
 Phase T7: review (list, approve, bulk, approve-all, edit, delete, regenerate).
 Phase T8: question bank (list + filters, khud sawal likhna, edit, approve/unapprove).
+Phase Q2: question bank Excel/CSV export, import (jaanch ya asli), sample file (quiz/qbank.py, quiz/qbank_io.py).
 Phase T9: papers (list, banana, job se banana, detail, edit, delete, add/swap/remove/move, candidates).
 Phase T10: paper PDF / answer key, chhota signed print-link (salt teacher-print-v1) aur uska HTML page + logo.
 Phase T13: teachers (list/create/toggle), school + logo, profile name, password, delete-account.
@@ -52,7 +53,7 @@ from django.utils.text import slugify
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.csrf import csrf_exempt
 
-from . import access, services, teacher_push
+from . import access, qbank, qbank_io, services, teacher_push
 from . import views as web            # _jobs_left aur LIST_PER_PAGE web ke saath ek hi rahein
 from .forms import (BookForm, GenerateForm, PaperBuildForm, PaperEditForm, PaperForm, ProfileForm, QuestionForm,
                     ReviewEditForm, SubjectForm, TeacherForm)
@@ -190,7 +191,7 @@ def teacher_api(*methods, admin=False):
 MSG_RATE = "Bohat zyada koshishen ho gayin. Thori dair baad dobara koshish karein."
 _DEFAULT_LIMITS = {                 # scope: (kitni dafa, kitne second mein)
     "login_ip": (60, 600), "register": (20, 3600), "upload": (20, 3600),
-    "generate": (30, 3600), "regenerate": (60, 3600), "password": (10, 3600),
+    "generate": (30, 3600), "regenerate": (60, 3600), "password": (10, 3600), "qimport": (30, 3600),
 }
 
 
@@ -1195,6 +1196,60 @@ def questions(request):
         page=page.number, pages=page.paginator.num_pages, total=page.paginator.count,
         subjects=[{"id": s.pk, "name": s.name} for s in access.subjects_for(u)],
     )
+
+
+# ---------- Excel / CSV import-export (Phase Q2) ----------
+def _flag(data, key, default):
+    v = data.get(key)
+    if v is None or v == "":
+        return default
+    if isinstance(v, bool):
+        return v
+    return str(v).strip().lower() in ("1", "true", "yes", "on")
+
+
+@teacher_api("GET")
+def question_export(request):
+    """?format=xlsx|csv (default xlsx) + wohi filters jo question bank list mein hain: subject, type, level, approved, mine, q."""
+    try:
+        return qbank.export_response(request.user, request.GET, qbank.pick_format(request.GET.get("format")))
+    except ValueError as e:
+        raise ApiError(str(e), 400)
+
+
+@teacher_api("GET")
+def question_import_template(request):
+    """Sample file (xlsx ya csv) jis mein hidayat aur 3 namoone ke sawal hain."""
+    try:
+        return qbank.template_response(qbank.pick_format(request.GET.get("format")))
+    except ValueError as e:
+        raise ApiError(str(e), 400)
+
+
+@teacher_api("POST")
+def question_import(request):
+    """multipart: file (.xlsx/.csv), subject (id, optional), dry_run=1 (sirf jaanch), approved=1, skip_duplicates=1.
+    Sahi lines import hoti hain, ghalat lines errors mein row number ke saath aati hain."""
+    u = request.user
+    _throttle(request, "qimport", u.pk)
+    f = request.FILES.get("file")
+    if f is None:
+        raise ApiError("File chunein (.xlsx ya .csv).", 400, code="no_file")
+    data = _data(request)
+    sid = _id_param(data.get("subject"), "Subject")
+    subject = None
+    if sid:
+        subject = access.subjects_for(u).filter(pk=sid).first()
+        if subject is None:
+            raise ApiError("Subject nahi mila.", 404)
+    try:
+        report = qbank.run_import(
+            u, f.name, f.read(qbank.max_import_bytes() + 1), default_subject=subject,
+            approved=_flag(data, "approved", True), skip_duplicates=_flag(data, "skip_duplicates", True),
+            dry_run=_flag(data, "dry_run", False))
+    except qbank_io.ImportFileError as e:
+        raise ApiError(str(e), 400, code="bad_file")
+    return _ok(201 if report["imported"] else 200, **report)
 
 
 # ================================================================ Phase T9: papers

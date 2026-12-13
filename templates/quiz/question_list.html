@@ -5,7 +5,7 @@
 <select name="type"><option value="">All types</option><option value="MCQ" {% if qtype == 'MCQ' %}selected{% endif %}>MCQ</option><option value="SHORT" {% if qtype == 'SHORT' %}selected{% endif %}>Short</option><option value="LONG" {% if qtype == 'LONG' %}selected{% endif %}>Long</option></select>
 <input name="q" placeholder="Search…" value="{{ term }}">
 <button class="btn">Filter</button></form></div>
-<p><a class="btn" href="{% url 'question_add' %}">+ Add question</a></p>
+<p><a class="btn" href="{% url 'question_add' %}">+ Add question</a> <a class="btn sec" href="{% url 'question_import' %}">⬆ Import (Excel/CSV)</a> <a class="btn sec" href="{% url 'question_export' %}?format=xlsx&{{ keep }}">⬇ Export Excel</a> <a class="btn sec" href="{% url 'question_export' %}?format=csv&{{ keep }}">⬇ CSV</a></p>
 {% for q in items %}
 <div class="card">
 <b>{{ q.text|truncatechars:160 }}</b>{% if not q.approved %} <span class="mut">⏳ review baqi</span>{% endif %}

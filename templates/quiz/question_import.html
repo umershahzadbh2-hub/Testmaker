@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block content %}
+<h1>Questions import (Excel / CSV)</h1>
+<div class="card">
+<p>1. Sample file download karein, us mein apne sawal likhein.
+<a class="btn sec" href="{% url 'question_import_template' %}?format=xlsx">⬇ Sample Excel</a>
+<a class="btn sec" href="{% url 'question_import_template' %}?format=csv">⬇ Sample CSV</a></p>
+<p class="mut">Zaroori column: Question. MCQ ke liye Option A, Option B aur Correct bhi. Ek file mein 2000 sawal tak, size {{ max_mb }} MB tak. Purani .xls nahi chalti.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<label>2. File (.xlsx ya .csv)</label>
+<input type="file" name="file" accept=".xlsx,.csv" required>
+<label>Subject (jin sawalon ki line mein Subject khali ho unke liye)</label>
+<select name="subject"><option value="">— file ke Subject column se —</option>{% for s in subjects %}<option value="{{ s.id }}" {% if s.id|stringformat:'s' == sid %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+<label><input type="checkbox" name="approved" {% if approved %}checked{% endif %}> Sawal foran approved (paper mein lagne ke qabil) hon</label>
+<label><input type="checkbox" name="skip_duplicates" {% if skip_dups %}checked{% endif %}> Pehle se maujood ya milte-julte sawal chhor dein</label>
+<p><button class="btn sec" name="action" value="preview">Sirf jaanch (kuch save nahi hoga)</button>
+<button class="btn" name="action" value="import">Import karein</button></p>
+<p class="mut">Jaanch ke baad import ke liye file dobara chunni parti hai. Sahi sawal import ho jate hain, ghalat lines report mein dikhti hain.</p>
+</form></div>
+{% if report %}
+<div class="card">
+<h2>{% if report.dry_run %}Jaanch ka nateeja{% else %}Import mukammal{% endif %}</h2>
+<div class="grid">
+<div class="stat"><b>{{ report.total }}</b>kul lines</div>
+<div class="stat"><b class="good">{% if report.dry_run %}{{ report.valid }}{% else %}{{ report.imported }}{% endif %}</b>{% if report.dry_run %}import honge{% else %}import hue{% endif %}</div>
+<div class="stat"><b>{{ report.duplicates }}</b>{% if report.skipped_duplicates %}duplicate (chhore){% else %}duplicate{% endif %}</div>
+<div class="stat"><b class="wrong">{{ report.errors_total }}</b>ghalat lines</div>
+</div>
+{% if report.errors %}
+<table><tr><th>Line</th><th>Masla</th></tr>
+{% for e in report.errors %}<tr><td>{{ e.row }}</td><td>{{ e.message }}</td></tr>{% endfor %}</table>
+{% if report.errors_total > report.errors|length %}<p class="mut">... aur {{ report.errors_total|add:"-100" }} ghalat lines.</p>{% endif %}
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

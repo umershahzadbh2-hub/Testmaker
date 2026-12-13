@@ -77,7 +77,26 @@ TEMPLATES = [{
     ]},
 }]
 WSGI_APPLICATION = "testmaker.wsgi.application"
-DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+# --- Database: MySQL ---
+# Sab kuch .env se: DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT.
+# Driver PyMySQL (pure Python, Termux/Windows par bhi bina compile ke chalta hai); mysqlclient ho to wohi use hoga.
+try:
+    import pymysql
+    pymysql.install_as_MySQLdb()
+except ImportError:
+    pass            # mysqlclient install ho to theek, warna Django saaf error dega
+DATABASES = {"default": {
+    "ENGINE": "django.db.backends.mysql",
+    "NAME": os.environ.get("DB_NAME", "testmaker"),
+    "USER": os.environ.get("DB_USER", "root"),
+    "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+    "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+    "PORT": os.environ.get("DB_PORT", "3306"),
+    "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+    # utf8mb4: Urdu aur emoji sahi save hon
+    "OPTIONS": {"charset": "utf8mb4", "init_command": "SET sql_mode='STRICT_TRANS_TABLES'"},
+    "TEST": {"CHARSET": "utf8mb4", "COLLATION": "utf8mb4_unicode_ci"},
+}}
 LANGUAGE_CODE = "en"
 TIME_ZONE = "Asia/Karachi"
 USE_TZ = True
@@ -91,6 +110,7 @@ import os
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 MAX_UPLOAD_PDF_MB = float(os.environ.get("MAX_UPLOAD_PDF_MB", "50"))        # kitab ki PDF ki had
+MAX_IMPORT_MB = float(os.environ.get("MAX_IMPORT_MB", "5"))                # question bank import file ki had
 MAX_JOBS_PER_DAY = int(os.environ.get("MAX_JOBS_PER_DAY", "20"))            # har user roz kitne generation jobs (0 = bila had)
 DATA_UPLOAD_MAX_MEMORY_SIZE = int((MAX_UPLOAD_PDF_MB + 10) * 1024 * 1024)
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
@@ -108,6 +128,21 @@ AI_CALL_DELAY = float(os.environ.get("AI_CALL_DELAY", "2"))          # do AI cal
 AI_MAX_RETRIES = int(os.environ.get("AI_MAX_RETRIES", "3"))          # har call ki koshishen
 AI_TOPUP_CALLS = int(os.environ.get("AI_TOPUP_CALLS", "2"))          # kami poori karne ki ziyada se ziyada calls
 JOB_TIMEOUT_MINUTES = int(os.environ.get("JOB_TIMEOUT_MINUTES", "30"))
+
+# --- Background worker (Celery + Redis) ---
+# Default band: job purane tareeqe se thread mein chalti hai (kuch install karne ki zaroorat nahi).
+# .env mein USE_CELERY=1 likhein, Redis chalayein aur worker shuru karein: scripts/run_worker.sh
+USE_CELERY = os.environ.get("USE_CELERY", "0").strip().lower() in ("1", "true", "yes", "on")
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_WORKER_CONCURRENCY = int(os.environ.get("CELERY_CONCURRENCY", "2"))   # ek waqt mein kitni jobs
+CELERY_TASK_IGNORE_RESULT = True              # natija DB mein hai (GenerationJob), result backend nahi chahiye
+CELERY_TASK_ACKS_LATE = True                  # worker beech mein mar jaye to job dobara line mein aati hai
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1         # lambi jobs: har worker ek hi job uthaye
+CELERY_TASK_TIME_LIMIT = (JOB_TIMEOUT_MINUTES + 5) * 60
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+# Redis mein redelivery ka waqt job ke time-limit se bara hona chahiye, warna chalti job dobara uth jati hai.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": (JOB_TIMEOUT_MINUTES + 15) * 60}
 
 # --- Teacher app push (Phase T11) ---
 # Firebase service-account: .env mein JSON file ka path ya poora JSON (aik line mein). Na ho to push chup-chap band rehti hai.

@@ -18,6 +18,9 @@ urlpatterns = [
 
     path("questions/", v.question_list, name="question_list"),
     path("questions/add/", v.question_edit, name="question_add"),
+    path("questions/import/", v.question_import, name="question_import"),
+    path("questions/import/template/", v.question_import_template, name="question_import_template"),
+    path("questions/export/", v.question_export, name="question_export"),
     path("questions/<int:pk>/edit/", v.question_edit, name="question_edit"),
     path("questions/<int:pk>/delete/", v.question_delete, name="question_delete"),
 
@@ -92,6 +95,9 @@ urlpatterns = [
     path("api/teacher/review/", api.review, name="api_teacher_review"),
     path("api/teacher/review/bulk/", api.review_bulk, name="api_teacher_review_bulk"),
     path("api/teacher/questions/", api.questions, name="api_teacher_questions"),
+    path("api/teacher/questions/export/", api.question_export, name="api_teacher_questions_export"),
+    path("api/teacher/questions/import/", api.question_import, name="api_teacher_questions_import"),
+    path("api/teacher/questions/import/template/", api.question_import_template, name="api_teacher_questions_import_template"),
     path("api/teacher/questions/<int:pk>/", api.question_detail, name="api_teacher_question"),
     path("api/teacher/questions/<int:pk>/approve/", api.question_approve, name="api_teacher_question_approve"),
     path("api/teacher/questions/<int:pk>/regenerate/", api.question_regenerate, name="api_teacher_question_regenerate"),

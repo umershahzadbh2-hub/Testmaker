@@ -20,7 +20,7 @@ from django.conf import settings
 from .forms import SubjectForm, QuestionForm, PaperForm, BookForm, ProfileForm, GenerateForm, ReviewEditForm, PaperBuildForm, PaperEditForm
 from .models import Question, Paper, Attempt, Answer, Profile, Chapter, GenerationJob
 from .forms import TeacherForm
-from . import access, services
+from . import access, qbank, qbank_io, services
 
 log = logging.getLogger(__name__)
 
@@ -130,6 +130,54 @@ def question_list(request):
     return render(request, "quiz/question_list.html", {
         "items": page.object_list, "page": page, "keep": keep.urlencode(), "subjects": access.subjects_for(request.user),
         "sid": sid or "", "qtype": qtype or "", "term": term or ""})
+
+
+@login_required
+def question_export(request):
+    try:
+        fmt = qbank.pick_format(request.GET.get("format"))
+        return qbank.export_response(request.user, request.GET, fmt)
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("question_list")
+
+
+@login_required
+def question_import_template(request):
+    try:
+        return qbank.template_response(qbank.pick_format(request.GET.get("format")))
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("question_import")
+
+
+@login_required
+def question_import(request):
+    subjects = access.subjects_for(request.user)
+    ctx = {"subjects": subjects, "report": None, "max_mb": settings.MAX_IMPORT_MB, "sid": "",
+           "approved": True, "skip_dups": True}
+    if request.method == "POST":
+        f = request.FILES.get("file")
+        sid = (request.POST.get("subject") or "").strip()
+        ctx.update(sid=sid, approved="approved" in request.POST, skip_dups="skip_duplicates" in request.POST)
+        subject = subjects.filter(pk=int(sid)).first() if sid.isdigit() else None
+        if f is None:
+            messages.error(request, "Pehle .xlsx ya .csv file chunein.")
+        elif sid and subject is None:
+            messages.error(request, "Subject sahi nahi.")
+        else:
+            try:
+                ctx["report"] = qbank.run_import(
+                    request.user, f.name, f.read(qbank.max_import_bytes() + 1), default_subject=subject,
+                    approved=ctx["approved"], skip_duplicates=ctx["skip_dups"],
+                    dry_run=request.POST.get("action") != "import")
+            except qbank_io.ImportFileError as e:
+                messages.error(request, str(e))
+            else:
+                r = ctx["report"]
+                if not r["dry_run"]:
+                    messages.success(request, f"{r['imported']} sawal import ho gaye.")
+    return render(request, "quiz/question_import.html", ctx)
 
 
 @login_required

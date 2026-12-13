@@ -34,9 +34,9 @@ hit "$SLOG" 'CSRF (verification|token)|CSRF cookie' \
 hit "$SLOG" "ModuleNotFoundError|No module named|ImportError" \
   "Python package nahi mila" \
   "**Hal:** \`requirements.txt\` mein wo package likhein aur dobara push karein. Check workflow ka \"Python files compile\" step bhi dekhein."
-hit "$SLOG" 'no such table|no such column|OperationalError|database is locked|django.db.utils' \
+hit "$SLOG" "Table '.*' doesn't exist|Unknown column|OperationalError|Access denied for user|Can't connect to MySQL|django.db.utils" \
   "Database ka masla" \
-  "**Hal:** Aksar purani backup mein naya model nahi hota. Naye model ki migration push karein. Phir bhi masla ho to Releases mein \`db-backup\` release ka purana backup hata dein (naya khali database banega)."
+  "**Hal:** Agar \"Access denied\" ya \"Can't connect\" hai to \`DB_PASSWORD\` / \`DB_HOST\` secrets check karein. Warna aksar purani backup mein naya model nahi hota: naye model ki migration push karein. Phir bhi masla ho to Releases mein \`db-backup\` release ka purana backup hata dein (naya khali database banega)."
 hit "$SLOG" 'API_KEY_INVALID|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED|invalid api key' \
   "Gemini key ghalat" \
   "**Hal:** \`GEMINI_API_KEY\` secret check karein. aistudio.google.com/apikey mein key active ho aur poori copy hui ho."
