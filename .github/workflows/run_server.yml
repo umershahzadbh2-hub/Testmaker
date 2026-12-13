@@ -97,7 +97,7 @@ jobs:
 
       - name: Django server start (background)
         run: |
-          nohup timeout 5h python manage.py runserver 127.0.0.1:8000 --noreload > server.log 2>&1 &
+          setsid nohup timeout 5h python manage.py runserver 127.0.0.1:8000 --noreload > server.log 2>&1 < /dev/null &
           echo $! > server.pid
           for i in $(seq 1 30); do
             curl -s -o /dev/null http://127.0.0.1:8000/login/ && echo "Server up" && exit 0
@@ -114,7 +114,7 @@ jobs:
         run: |
           # Cloudflare dashboard mein tunnel ka Public Hostname service = http://localhost:8000 hona chahiye
           echo "SERVER_END_UTC=$(date -u -d '+5 hours' '+%Y-%m-%d %H:%M')" >> "$GITHUB_ENV"
-          nohup cloudflared tunnel --no-autoupdate run --token "$TUNNEL_TOKEN" > cloudflared.log 2>&1 &
+          setsid nohup cloudflared tunnel --no-autoupdate run --token "$TUNNEL_TOKEN" > cloudflared.log 2>&1 < /dev/null &
           echo $! > tunnel.pid
           sleep 3
           kill -0 "$(cat tunnel.pid)" 2>/dev/null || { echo "cloudflared start nahi hua"; cat cloudflared.log; exit 1; }
