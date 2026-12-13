@@ -105,7 +105,8 @@ class WebQuotaTests(web_tests.SchoolBase):
         self.assertEqual(self.client.post(self.url(), GEN).status_code, 302)
 
     def test_plan_jobs_per_day_overrides_settings(self):
-        Plan.objects.filter(code="free").update(jobs_per_day=1, questions_per_month=0)
+        # setUp pehle hi ek GenerationJob bana deta hai, is liye had 2 rakhi: setUp wali (1) + pehli POST (2)
+        Plan.objects.filter(code="free").update(jobs_per_day=2, questions_per_month=0)
         self.assertEqual(self.client.post(self.url(), GEN).status_code, 302)
         r = self.client.post(self.url(), GEN)
         self.assertContains(r, "Aaj ki had poori")

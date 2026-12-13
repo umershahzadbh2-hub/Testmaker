@@ -89,7 +89,21 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
 
       - name: Tests
-        run: python manage.py test --noinput
+        run: |
+          set -o pipefail
+          python manage.py test --noinput 2>&1 | tee test_output.log
+
+      - name: Pehli asal galti (sirf tests fail hon to)
+        if: failure()
+        run: |
+          echo "===== Kul ERROR/FAIL ====="
+          grep -E "^(ERROR|FAIL):" test_output.log | sort | uniq -c | sort -rn | head -60 || true
+          echo
+          echo "===== Pehle ERROR ka poora traceback ====="
+          awk '/^ERROR:/{n++} n==1{print} n==2{exit}' test_output.log | head -120 || true
+          echo
+          echo "===== Pehli DB-wali galti (MySQL ka asli paigham) ====="
+          grep -nE "IntegrityError|OperationalError|DataError|ProgrammingError|Duplicate entry|Data too long|Incorrect string|Unknown column|doesn't exist" test_output.log | head -20 || true
 
   flutter:
     name: Flutter app (sirf haath se chalane par, salahi)
