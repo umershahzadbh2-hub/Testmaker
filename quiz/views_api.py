@@ -134,6 +134,11 @@ def _bearer(request):
 
 
 # ---------------------------------------------------------------- decorators
+def _nostore(resp):
+    resp.setdefault("Cache-Control", "private, no-store")
+    return resp
+
+
 def _wrap(view, methods, needs_token, admin_only):
     @wraps(view)
     def wrapper(request, *args, **kwargs):
@@ -141,14 +146,15 @@ def _wrap(view, methods, needs_token, admin_only):
             if request.method not in methods:
                 resp = _err("Yeh tareeqa is address par nahi chalta.", 405)
                 resp["Allow"] = ", ".join(methods)
+                resp.setdefault("Cache-Control", "private, no-store")
                 return resp
             if needs_token:
                 token = _bearer(request)
                 user = user_from_token(token) if token else None
                 if user is None:
-                    return _err(MSG_LOGIN_AGAIN, 401, code="auth")
+                    return _nostore(_err(MSG_LOGIN_AGAIN, 401, code="auth"))
                 if not user.is_active:
-                    return _err(MSG_INACTIVE, 403, code="inactive")
+                    return _nostore(_err(MSG_INACTIVE, 403, code="inactive"))
                 request.user = user                      # session wala user nahi, token wala
                 request.school = access.school_of(user)
                 request.is_school_admin = access.is_school_admin(user)
