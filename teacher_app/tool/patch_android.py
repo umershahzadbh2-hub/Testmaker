@@ -47,6 +47,56 @@ def patch_gradle_extras(root):
     g.write_text(t, encoding="utf-8")
 
 
+def patch_library_compile_sdk(root, sdk="36"):
+    """Purane plugin (jaise app_settings, compileSdk 33) jin ki dependencies naya compileSdk maangti hain:
+    root android/build.gradle(.kts) mein sab Android library modules ka compileSdk upar uthao.
+    Hook ':app' ke evaluate hone se PEHLE judna chahiye, is liye pehle 'subprojects {' block se pehle daalte hain."""
+    sdk = str(sdk or "").strip()
+    if not sdk:
+        return
+    if not re.fullmatch(r"\d{2}", sdk):
+        fail(f"LIB_COMPILE_SDK sirf do ankon ka number ho, mila: {sdk!r}")
+    for name in ("build.gradle.kts", "build.gradle"):
+        g = root / "android" / name
+        if g.exists():
+            break
+    else:
+        print("WARNING: android/build.gradle(.kts) nahi mila, library compileSdk patch nahi hua")
+        return
+    t = g.read_text(encoding="utf-8")
+    if "TM_LIB_COMPILE_SDK" in t:
+        return
+    if g.suffix == ".kts":
+        block = (
+            "// TM_LIB_COMPILE_SDK: purane plugins ka compileSdk upar uthao\n"
+            "subprojects {\n"
+            "    afterEvaluate {\n"
+            "        if (plugins.hasPlugin(\"com.android.library\")) {\n"
+            f"            extensions.findByName(\"android\")?.withGroovyBuilder {{ \"compileSdkVersion\"({sdk}) }}\n"
+            "        }\n"
+            "    }\n"
+            "}\n\n"
+        )
+    else:
+        block = (
+            "// TM_LIB_COMPILE_SDK: purane plugins ka compileSdk upar uthao\n"
+            "subprojects {\n"
+            "    afterEvaluate { p ->\n"
+            "        if (p.plugins.hasPlugin('com.android.library')) {\n"
+            f"            p.android {{ compileSdkVersion {sdk} }}\n"
+            "        }\n"
+            "    }\n"
+            "}\n\n"
+        )
+    m = re.search(r"^subprojects\s*\{", t, flags=re.M)
+    if m:
+        t = t[:m.start()] + block + t[m.start():]
+    else:
+        t = t.rstrip("\n") + "\n\n" + block
+    g.write_text(t, encoding="utf-8")
+    print(f"library compileSdk = {sdk} (TM_LIB_COMPILE_SDK) laga diya")
+
+
 def set_compile_sdk(root, value):
     """COMPILE_SDK environment set ho (jaise 36 ya 37) to compileSdk ko wahi kar do.
     Kuch libraries naya compileSdk maangti hain (Gradle error: 'Update this project to use a newer compileSdk')."""
@@ -159,6 +209,7 @@ def main():
         fail("gradle mein applicationId nahi mila")
     patch_gradle_extras(root)
     set_compile_sdk(root, os.environ.get("COMPILE_SDK"))
+    patch_library_compile_sdk(root, os.environ.get("LIB_COMPILE_SDK", "36"))
     if gs_path is not None:
         add_google_services(root, app_id, gs_path)
     print(f"OK: id={app_id} naam={app_name} push={'on' if gs_path else 'off'}")

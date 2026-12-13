@@ -55,6 +55,7 @@ jobs:
           # Firebase > Project settings > Android app > google-services.json ka poora matn. Na ho to app bina push ke banti hai.
           GOOGLE_SERVICES_JSON_TEACHER: ${{ secrets.GOOGLE_SERVICES_JSON_TEACHER }}
           COMPILE_SDK: ${{ inputs.compile_sdk }}
+          LIB_COMPILE_SDK: "36"          # purane plugins (app_settings wagera) ka compileSdk
         run: |
           GS_ARG=""
           if [ -n "$GOOGLE_SERVICES_JSON_TEACHER" ]; then
@@ -84,22 +85,7 @@ jobs:
         working-directory: build_app
         run: |
           set -o pipefail
-          : > ../build.log
-          OK=0
-          # Pehle jaisa hai waisa; "newer compileSdk" ka error aaye to khud 36, phir 37 laga kar dobara koshish
-          for SDK in "" 36 37; do
-            if [ -n "$SDK" ]; then
-              echo "=== compileSdk $SDK laga kar dobara build ===" | tee -a ../build.log
-              python3 ../teacher_app/tool/set_compile_sdk.py . "$SDK"
-            fi
-            if flutter build apk --release --dart-define=API_BASE="$API_BASE" 2>&1 | tee -a ../build.log; then
-              OK=1
-              [ -n "$SDK" ] && echo "::notice title=APK ban gayi::compileSdk $SDK se (workflow mein COMPILE_SDK pakka karne ke liye mujhe batayen)"
-              break
-            fi
-            grep -q "newer compileSdk" ../build.log || break   # koi aur error ho to dobara nahi
-          done
-          [ "$OK" = 1 ]
+          flutter build apk --release --dart-define=API_BASE="$API_BASE" 2>&1 | tee ../build.log
 
       - name: Build fail hua to wajah Summary mein
         if: failure()
@@ -107,10 +93,10 @@ jobs:
           {
             echo "## APK build fail: kaam ki lines"
             echo '```'
-            grep -E "Dependency '|requires libraries|currently compiled|Recommended action|Execution failed|What went wrong|error:|Error:" build.log | head -40 || true
+            grep -E "Dependency '|requires libraries|currently compiled|Execution failed|What went wrong|error:|Error:" build.log | sort -u | head -40 || true
             echo '```'
             echo
-            echo "'compileSdk' ka error ho to: Actions > Build Teacher APK > Run workflow mein compile_sdk ke khane mein 36 (phir 37) likh kar dobara chalayen."
+            echo "Library ka compileSdk wala error ho to LIB_COMPILE_SDK (workflow mein) 36 se 37 kar ke dekhein, ya mujhe ye lines bhejein."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: APK ka size
