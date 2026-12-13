@@ -97,6 +97,34 @@ def patch_library_compile_sdk(root, sdk="36"):
     print(f"library compileSdk = {sdk} (TM_LIB_COMPILE_SDK) laga diya")
 
 
+def patch_disable_lint(root):
+    """Release build mein lintVital* tasks band karo. AGP ka lint (Kotlin analysis) plugin libraries
+    (webview_flutter_android) par 'NoSuchMethodError: List.removeLast()' se crash karta hai; APK par koi asar nahi."""
+    for name in ("build.gradle.kts", "build.gradle"):
+        g = root / "android" / name
+        if g.exists():
+            break
+    else:
+        print("WARNING: android/build.gradle(.kts) nahi mila, lint band nahi hua")
+        return
+    t = g.read_text(encoding="utf-8")
+    if "TM_NO_LINT" in t:
+        return
+    block = (
+        "// TM_NO_LINT: lintVital crash (List.removeLast) se bachne ke liye\n"
+        "subprojects {\n"
+        "    tasks.configureEach {\n"
+        "        if (name.startsWith(\"lintVital\") || name == \"lint\" || name.startsWith(\"lintAnalyze\")) {\n"
+        "            enabled = false\n"
+        "        }\n"
+        "    }\n"
+        "}\n\n"
+    )
+    t = t.rstrip("\n") + "\n\n" + block
+    g.write_text(t, encoding="utf-8")
+    print("lintVital band kar diya (TM_NO_LINT)")
+
+
 def set_compile_sdk(root, value):
     """COMPILE_SDK environment set ho (jaise 36 ya 37) to compileSdk ko wahi kar do.
     Kuch libraries naya compileSdk maangti hain (Gradle error: 'Update this project to use a newer compileSdk')."""
@@ -210,6 +238,7 @@ def main():
     patch_gradle_extras(root)
     set_compile_sdk(root, os.environ.get("COMPILE_SDK"))
     patch_library_compile_sdk(root, os.environ.get("LIB_COMPILE_SDK", "36"))
+    patch_disable_lint(root)
     if gs_path is not None:
         add_google_services(root, app_id, gs_path)
     print(f"OK: id={app_id} naam={app_name} push={'on' if gs_path else 'off'}")
