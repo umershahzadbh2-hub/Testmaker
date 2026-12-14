@@ -10,7 +10,7 @@ import '../widgets.dart';
 import 'question_detail.dart';
 import 'question_view.dart';
 
-/// Sawal tab: school ka shared question bank (dhoondhna, filter, khud sawal likhna).
+/// Sawal tab: school ka shared question bank (dhoondhna, filter).
 class BankTab extends StatefulWidget {
   const BankTab({super.key});
 
@@ -237,7 +237,6 @@ class _BankTabState extends State<BankTab> {
       icon: Icons.quiz_outlined,
       title: 'The question bank is empty',
       message: 'Make a paper from the Papers tab and the AI questions will appear here.',
-      action: FilledButton(onPressed: _add, child: const Text('Write a new question')),
     );
   }
 
