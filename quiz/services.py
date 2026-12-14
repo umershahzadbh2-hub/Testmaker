@@ -1,4 +1,4 @@
-"""Book (PDF) se AI ke zariye questions banana: exact tadad, chapter-wise taqseem, background job."""
+"""Book (PDF ya scan) se AI ke zariye questions banana: exact tadad, chapter-wise taqseem, background job."""
 import base64, difflib, io, json, logging, re, socket, threading, time, urllib.request, urllib.error
 from datetime import timedelta
 
@@ -7,7 +7,7 @@ from django.db import connections, transaction
 from django.utils import timezone
 from pypdf import PdfReader, PdfWriter
 
-from . import errors, aiusage
+from . import errors, aiusage, pagesource
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +78,45 @@ def _content_block(reader, s, e):
     return ("pdf", base64.b64encode(buf.getvalue()).decode())
 
 
+class _PdfSource:
+    """PDF book ke pages (pehle jaisa). PdfReader aur _content_block yahin ke naam se bulaye jate hain."""
+    kind = "pdf"
+
+    def __init__(self, book):
+        try:
+            self.reader = PdfReader(book.file.path)
+            self.page_count = len(self.reader.pages)
+        except Exception:
+            raise AIError(errors.PDF_OPEN)
+
+    def check(self, ranges):
+        return None
+
+    def block(self, s, e):
+        return _content_block(self.reader, s, e)
+
+    def toc_block(self, n):
+        return _content_block(self.reader, 1, min(10, n))
+
+
+def _open_source(book):
+    """Book ka page source: PDF ya scan (WebP pages). Khul na sake to AIError (saaf paigham ke saath)."""
+    if book.source == book.SCAN:
+        if not book.pages.exists():
+            raise AIError(errors.SCAN_NO_PAGES)
+        return pagesource.ScanSource(book)
+    return _PdfSource(book)
+
+
+def _source_call(fn, *args):
+    """Source ke kaam (check/block) chalao; dhundle ya ghayab page ki ghalti ko AIError bana do (retry nahi)."""
+    try:
+        return fn(*args)
+    except pagesource.SourceError as e:
+        kind = "blurry" if e.kind == "blurry" else "scan_missing"
+        raise AIError(str(e), retryable=False, kind=kind)
+
+
 # ---------------- AI providers ----------------
 def _call_anthropic(block, ask, system=None):
     import anthropic
@@ -85,11 +124,17 @@ def _call_anthropic(block, ask, system=None):
         raise ai_error("no_key")
     client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=180)
     kind, data = block
-    part = ({"type": "text", "text": data} if kind == "text" else
-            {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": data}})
+    if kind == "images":          # scan pages: har page ke aage uska number, phir image (image/webp)
+        parts = []
+        for number, b64 in data:
+            parts.append({"type": "text", "text": f"[Book page {number}]"})
+            parts.append({"type": "image", "source": {"type": "base64", "media_type": "image/webp", "data": b64}})
+    else:
+        parts = [{"type": "text", "text": data} if kind == "text" else
+                 {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": data}}]
     msg = client.messages.create(
         model=settings.ANTHROPIC_MODEL, max_tokens=8000, temperature=0.3, system=system or SYSTEM,
-        messages=[{"role": "user", "content": [part, {"type": "text", "text": ask}]}])
+        messages=[{"role": "user", "content": [*parts, {"type": "text", "text": ask}]}])
     u = getattr(msg, "usage", None)
     aiusage.record("anthropic", settings.ANTHROPIC_MODEL, getattr(u, "input_tokens", 0), getattr(u, "output_tokens", 0))
     return "".join(b.text for b in msg.content if b.type == "text")
@@ -115,6 +160,10 @@ AI_HELP = {
                 "Chhota hissa chunein. Masla rahe to school admin ko batayein."),
     "bad_json": ("AI ka jawab theek shakal mein nahi aaya.", "'Dobara koshish' karein, ya chhota hissa chunein.",
                  "'Dobara koshish' karein, ya chhota hissa chunein."),
+    "blurry": ("Kuch pages dhundle hain.", "Teacher se kahein ke un pages ki saaf photo lein.",
+               "Un pages ki dobara saaf photo lein (Page badlein)."),
+    "scan_missing": ("Scan page ki image server par nahi mili.", "Media folder aur backup check karein.",
+                     "Us page ki dobara photo lein ya school admin ko batayein."),
     "empty": ("AI ne in pages se koi jawab nahi diya.", "Doosre pages ya chapter chun kar dekhein.",
               "Doosre pages ya chapter chun kar dekhein."),
 }
@@ -181,10 +230,16 @@ def _call_gemini(block, ask, system=None, key=None, own_key=False):
     if not key:
         raise AIError("Gemini key set nahi hai. School ki key admin mein likhein ya .env mein GEMINI_API_KEY likhein.")
     kind, data = block
-    part = {"text": data} if kind == "text" else {"inlineData": {"mimeType": "application/pdf", "data": data}}
+    if kind == "images":          # scan pages: har page ke aage uska number, phir inlineData (image/webp)
+        parts = []
+        for number, b64 in data:
+            parts.append({"text": f"[Book page {number}]"})
+            parts.append({"inlineData": {"mimeType": "image/webp", "data": b64}})
+    else:
+        parts = [{"text": data} if kind == "text" else {"inlineData": {"mimeType": "application/pdf", "data": data}}]
     body = {
         "systemInstruction": {"parts": [{"text": system or SYSTEM}]},
-        "contents": [{"role": "user", "parts": [part, {"text": ask}]}],
+        "contents": [{"role": "user", "parts": [*parts, {"text": ask}]}],
         "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 8000, "temperature": 0.2},
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent"
@@ -587,11 +642,8 @@ def _regenerate_question(q):
     if not book:
         raise AIError("Is sawal ki kitab maujood nahi, is liye naya sawal nahi ban sakta.")
     params = (q.generation.params if q.generation_id else None) or {}
-    try:
-        reader = PdfReader(book.file.path)
-        n_pages = len(reader.pages)
-    except Exception:
-        raise AIError(errors.PDF_OPEN)
+    src = _open_source(book)                          # PDF ya scan
+    n_pages = src.page_count
     size = settings.PAGES_PER_CHUNK
     m = re.match(r"^(\d+)-(\d+)$", q.source_pages or "")
     if m:
@@ -608,8 +660,9 @@ def _regenerate_question(q):
     seen = [_norm_text(t) for t in avoid]
     need = dict.fromkeys(TYPES, 0)
     need[q.qtype] = 1
-    block = _content_block(reader, s, e)
-    source = block[1] if block[0] == "text" else None
+    _source_call(src.check, [{"start": s, "end": e}])
+    block = _source_call(src.block, s, e)
+    source = pagesource.source_text(block)
     ask = _make_ask(need, s, e, q.chapter.title if q.chapter_id else "",
                     params.get("language", "same"), params.get("difficulty", "mixed"), avoid=avoid)
     for _ in range(2):
@@ -703,14 +756,15 @@ def _run(job, Question, Chapter):
     targets, tasks = build_plan(ranges, counts, have)
     total_steps = len(tasks)
     _upd(job.pk, total_steps=max(total_steps, 1), done_steps=0,
-         message="PDF parh raha hoon..." if tasks else "Topup check ho raha hai...")
-    try:
-        reader = PdfReader(job.book.file.path)
-    except Exception:
-        raise AIError(errors.PDF_OPEN)
+         message="Kitab ke pages parh raha hoon..." if tasks else "Topup check ho raha hai...")
+    src = _open_source(job.book)                      # PDF ya scan pages
+    if tasks:
+        _source_call(src.check, ranges)               # dhundla page ho to AI ka kharcha kiye baghair ruk jao
 
     chapter_objs = {c.pk: c for c in Chapter.objects.filter(book=job.book)}
     done = 0
+
+    subject = job.book.subject_for(job.owner)
 
     def save(items, ri, s, e, need, source=None):
         """Naye sawal dedupe/validate karke save karo; har type ke sirf 'need' tak. Return kitne save hue."""
@@ -728,7 +782,7 @@ def _run(job, Question, Chapter):
             got[q["qtype"]] += 1
             o = q["options"]
             rows.append(Question(
-                owner=job.owner, subject=job.book.subject, book=job.book,
+                owner=job.owner, subject=subject, book=job.book,
                 chapter=chapter_objs.get(r.get("chapter_id")), generation=job, approved=False,
                 qtype=q["qtype"], text=q["text"], correct=q["correct"], answer_note=q["answer"],
                 option_a=o.get("A", "")[:300], option_b=o.get("B", "")[:300],
@@ -745,10 +799,10 @@ def _run(job, Question, Chapter):
         r = ranges[t["ri"]]
         _upd(job.pk, message=f"{r['title']}: pages {t['start']}-{t['end']} se sawal ban rahe hain...")
         _check_stop(job.pk)
-        block = _content_block(reader, t["start"], t["end"])
+        block = _source_call(src.block, t["start"], t["end"])
         items = _ai_questions(job.pk, block,
                               _make_ask(t["need"], t["start"], t["end"], r["title"], language, difficulty))
-        save(items, t["ri"], t["start"], t["end"], t["need"], block[1] if block[0] == "text" else None)
+        save(items, t["ri"], t["start"], t["end"], t["need"], pagesource.source_text(block))
         done += 1
         _upd(job.pk, done_steps=done)
 
@@ -775,10 +829,10 @@ def _run(job, Question, Chapter):
             s, e = chunks[attempt % len(chunks)]
             total_steps += 1
             _upd(job.pk, total_steps=total_steps, message=f"{r['title']}: kami poori kar raha hoon...")
-            block = _content_block(reader, s, e)
+            block = _source_call(src.block, s, e)
             items = _ai_questions(job.pk, block, _make_ask({t: spare(n) for t, n in need.items()}, s, e, r["title"],
                                                            language, difficulty, avoid=texts_by_ri.get(ri, [])))
-            save(items, ri, s, e, need, block[1] if block[0] == "text" else None)
+            save(items, ri, s, e, need, pagesource.source_text(block))
             done += 1
             _upd(job.pk, done_steps=done)
 
@@ -795,10 +849,10 @@ def _run(job, Question, Chapter):
             s, e = chunks[(attempt // len(order)) % len(chunks)]
             total_steps += 1
             _upd(job.pk, total_steps=total_steps, message="Baqi sawal doosre chapters se poore kar raha hoon...")
-            block = _content_block(reader, s, e)
+            block = _source_call(src.block, s, e)
             items = _ai_questions(job.pk, block, _make_ask({t: spare(n) for t, n in need.items()}, s, e, r["title"],
                                                            language, difficulty, avoid=texts_by_ri.get(ri, [])))
-            save(items, ri, s, e, need, block[1] if block[0] == "text" else None)
+            save(items, ri, s, e, need, pagesource.source_text(block))
             done += 1
             _upd(job.pk, done_steps=done)
 
@@ -882,8 +936,11 @@ def chapters_from_toc_items(items, page_count, first_page_pdf=1):
     return _ranges_from_starts(starts, page_count)
 
 
-def detect_chapters(book, first_page_pdf=1):
-    """Chapters dhoondo: pehle PDF bookmarks, phir AI se fehrist. Return (list, source). Kabhi crash nahi karta."""
+def detect_chapters(book, first_page_pdf=1, user=None):
+    """Chapters dhoondo: pehle PDF bookmarks, phir AI se fehrist. Return (list, source). Kabhi crash nahi karta.
+    AI ki key aur kharcha 'user' (maangne wale) ke school ka; global book mein uploader ka nahi."""
+    if book.source == book.SCAN:                      # scan mein bookmarks nahi hote: seedha fehrist ke pages AI ko
+        return _detect_from_scan(book, first_page_pdf, user)
     try:
         reader = PdfReader(book.file.path)
         n = len(reader.pages)
@@ -894,11 +951,12 @@ def detect_chapters(book, first_page_pdf=1):
         return found, "outline"
     try:
         from .access import school_of
+        who = user or book.owner
         try:
-            sid = school_of(book.owner).pk
+            sid = school_of(who).pk
         except Exception:
             sid = None
-        with aiusage.context(school_id=sid, user_id=book.owner_id, kind="generate"):
+        with aiusage.context(school_id=sid, user_id=who.pk, kind="generate"):
             raw = _call_ai(_content_block(reader, 1, min(10, n)),
                            "Extract the chapter list from the table of contents. Return JSON only.", system=TOC_SYSTEM)
         a, b = raw.find("{"), raw.rfind("}")
@@ -906,6 +964,32 @@ def detect_chapters(book, first_page_pdf=1):
     except Exception:
         return [], ""
     return chapters_from_toc_items(items, n, first_page_pdf), "toc"
+
+
+def _detect_from_scan(book, first_page, user=None):
+    """Scan book ki fehrist (shuru ke 5 pages) AI se parho; first_page = chhape hue page 1 ka scan page number. Kabhi crash nahi karta: [] ya (list, "toc").
+    Dhundle fehrist ke pages par andaza nahi lagate: [] lautate hain (teacher chapters khud likh sakta hai)."""
+    try:
+        src = pagesource.ScanSource(book)
+        n = src.page_count
+        if n < 1:
+            return [], ""
+        first = min(max(int(first_page or 1), 1), n)      # kitab ka chhapa hua page 1 scan ka kaun sa page hai
+        block = src.toc_block(n)                           # fehrist shuru ke pages mein hoti hai
+        from .access import school_of
+        who = user or book.owner
+        try:
+            sid = school_of(who).pk
+        except Exception:
+            sid = None
+        with aiusage.context(school_id=sid, user_id=who.pk, kind="generate"):
+            raw = _call_ai(block, "Extract the chapter list from the table of contents. Return JSON only.",
+                           system=TOC_SYSTEM)
+        a, b = raw.find("{"), raw.rfind("}")
+        items = json.loads(raw[a:b + 1]).get("chapters", [])
+    except Exception:
+        return [], ""
+    return chapters_from_toc_items(items, n, first), "toc"
 
 
 # ---------------- generation scope ----------------

@@ -134,3 +134,14 @@ TEACHER_SUPPORT_EMAIL=
 
 ## Zaban
 App ab sirf English hai (Roman Urdu text aur zaban badalne ke buttons hata diye gaye). Server ke kuch messages abhi Roman Urdu mein aate hain.
+
+## Book Library Step 8 (app 1.3.0)
+- Books tab: Global / School / My Books (admin: My & Teachers), subject aur class filter.
+- PDF upload teacher ke liye bhi (teacher: apni book, admin: school book). Delete aur chapter edit sirf `can_delete` / `can_edit` wali book par.
+- API `books/` mein naye optional params: `scope`, `class`, `subject_name`. Pehle server deploy karein, phir APK.
+
+## Book Library Step 9 (app 1.4.0): camera se scan
+- Books tab: Add book -> Upload PDF / Scan with camera / Unfinished scans.
+- Google ML Kit document scanner (auto edge crop). Google Play services zaroori; na chale to menu se "Simple camera".
+- Pages phone par WebP (chhoti side 1240 px, quality 65), `documents/scans/` mein mehfooz; upload ek ek page, retry aur resume.
+- Nayi draft banane aur upload ke liye internet chahiye. Code: `lib/screens/scan_pages.dart`, `lib/services/scan_*.dart`.

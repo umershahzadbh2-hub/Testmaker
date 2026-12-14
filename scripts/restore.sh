@@ -9,6 +9,7 @@ if grep -qx snapshot.enc <<<"$ASSETS"; then
   tar -xzf /tmp/r/s.tar.gz -C /tmp/r
   $DB < /tmp/r/db.sql
   mkdir -p media && cp -a /tmp/r/media/. media/
+  echo "Restore: scan pages $(find media/book_pages -type f -name '*.webp' 2>/dev/null | wc -l)"
   stat -c %s /tmp/r/db.sql > /tmp/restored_size
 elif grep -q '^day-' <<<"$ASSETS"; then
   echo "::error::snapshot.enc gum hai; Release se kisi day-N.enc ka naam snapshot.enc rakh kar upload karein"; exit 1

@@ -123,12 +123,16 @@ class PaperForm(_TemplateChoice, forms.ModelForm):
 class BookForm(forms.ModelForm):
     class Meta:
         model = Book
-        fields = ["subject", "title", "file"]
+        fields = ["subject", "title", "class_name", "board", "file"]
+        labels = {"subject": "Subject", "title": "Kitab ka naam", "class_name": "Class (optional)",
+                  "board": "Board (optional)"}
 
     def __init__(self, *a, user=None, **kw):
         super().__init__(*a, **kw)
         self.fields["subject"].queryset = access.subjects_for(user)
         self.fields["file"].label = "Book (PDF)"
+        self.fields["subject"].required = True     # model mein optional (global/scan), is form mein lazmi
+        self.fields["file"].required = True
 
     page_count = 0
 
@@ -309,11 +313,11 @@ class QuickPaperForm(forms.Form):
             kw["initial"] = {"total_marks": 50, "language": "same", "difficulty": "mixed",
                              **lastsettings.quick_defaults(user)}
         super().__init__(*a, **kw)
-        self.fields["book"].queryset = access.books_for(user).filter(page_count__gt=0).select_related("subject")
+        self.fields["book"].queryset = access.books_for(user).filter(page_count__gt=0, status=Book.READY).select_related("subject")
         only = list(self.fields["book"].queryset[:2])
         if len(only) == 1:
             self.initial.setdefault("book", only[0].pk)
-        self.fields["book"].label_from_instance = lambda b: f"{b.title} ({b.subject.name}, {b.page_count} pages)"
+        self.fields["book"].label_from_instance = lambda b: f"{b.title} ({b.display_subject}, {b.page_count} pages)"
 
     def clean(self):
         d = super().clean()

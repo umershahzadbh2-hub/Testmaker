@@ -2,8 +2,8 @@
 
 FAQ = [
     ("Kitab kaise upload karein?",
-     "Sirf school admin kitab upload karta hai. 'Kitabein' page par kitab ka PDF aur mazmoon chun kar Upload dabayein. "
-     "Teacher kitab ko dekh sakte hain aur us se sawal bana sakte hain."),
+     "'Kitabein' page par PDF, naam aur subject de kar Upload dabayein. School admin ki kitab poore school ko "
+     "dikhti hai; teacher ki kitab 'Meri Books' mein sirf usay aur school admin ko."),
     ("Chapters kya hain aur kyun zaroori hain?",
      "Chapter kitab ka ek hissa hota hai (kaun se page se kaun se page tak). Chapters set hon to aap 'Kitab ka hissa' "
      "mein sirf chune hue chapters se sawal bana sakte hain. Chapters ke baghair bhi page range se sawal ban jate hain."),

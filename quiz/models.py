@@ -19,11 +19,31 @@ class Subject(models.Model):
         return self.name
 
 
+def book_page_path(instance, filename):
+    """Scan page ki file: book ke folder mein, naam andaza na lag sake."""
+    return f"book_pages/{instance.book_id}/{uuid.uuid4().hex}.webp"
+
+
 class Book(models.Model):
+    # kis ko nazar aaye (access rules quiz/access.py mein)
+    GLOBAL, SCHOOL, PERSONAL = "global", "school", "personal"
+    SCOPES = [(GLOBAL, "Global library"), (SCHOOL, "School book"), (PERSONAL, "My book")]
+    PDF, SCAN = "pdf", "scan"
+    SOURCES = [(PDF, "PDF"), (SCAN, "Scan")]
+    DRAFT, READY = "draft", "ready"
+    STATUSES = [(DRAFT, "Draft"), (READY, "Ready")]
+
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    subject = models.ForeignKey(Subject, on_delete=models.CASCADE)
+    # global book kisi school ke Subject se bandhi nahi hoti (subject_name use hota hai)
+    subject = models.ForeignKey(Subject, null=True, blank=True, on_delete=models.CASCADE)
     title = models.CharField(max_length=200)
-    file = models.FileField(upload_to="books/")
+    file = models.FileField(upload_to="books/", blank=True)     # scan book mein khali
+    scope = models.CharField(max_length=10, choices=SCOPES, default=SCHOOL, db_index=True)
+    class_name = models.CharField("Class", max_length=50, blank=True)
+    board = models.CharField(max_length=80, blank=True)
+    subject_name = models.CharField(max_length=100, blank=True)
+    source = models.CharField(max_length=4, choices=SOURCES, default=PDF)
+    status = models.CharField(max_length=5, choices=STATUSES, default=READY)
     page_count = models.PositiveIntegerField(default=0)
     uploaded = models.DateTimeField(auto_now_add=True)
 
@@ -33,12 +53,43 @@ class Book(models.Model):
     def __str__(self):
         return self.title
 
+    @property
+    def display_subject(self):
+        return self.subject.name if self.subject_id else self.subject_name
+
+    def subject_for(self, user):
+        """Is book se sawal/paper banate waqt user ke school ka Subject.
+        Global book (ya bina subject wali) ke liye naam se dhoondta hai, na mile to banata hai."""
+        if self.subject_id and self.scope != self.GLOBAL:
+            return self.subject
+        from .access import subjects_for
+        name = (self.subject_name or (self.subject.name if self.subject_id else "")).strip() or "General"
+        return (subjects_for(user).filter(name__iexact=name).order_by("pk").first()
+                or Subject.objects.create(owner=user, name=name))
+
     def chapter_overlap(self, start, end, exclude_pk=None):
         """Koi aisa chapter jis ke pages [start, end] se takrate hon (warna None)."""
         qs = self.chapters.filter(start_page__lte=end, end_page__gte=start)
         if exclude_pk:
             qs = qs.exclude(pk=exclude_pk)
         return qs.first()
+
+
+class BookPage(models.Model):
+    """Scan ki hui book ka ek page (WebP image)."""
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="pages")
+    number = models.PositiveIntegerField()
+    image = models.ImageField(upload_to=book_page_path)
+    width = models.PositiveIntegerField(default=0)
+    height = models.PositiveIntegerField(default=0)
+    size = models.PositiveIntegerField("Size (bytes)", default=0)
+
+    class Meta:
+        ordering = ["number"]
+        constraints = [models.UniqueConstraint(fields=["book", "number"], name="uniq_page_number_per_book")]
+
+    def __str__(self):
+        return f"{self.book} - page {self.number}"
 
 
 class Chapter(models.Model):

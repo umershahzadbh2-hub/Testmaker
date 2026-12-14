@@ -1,6 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import 'scan_pages.dart';
+
 import '../format.dart';
 import '../models.dart';
 import '../services/api.dart';
@@ -11,9 +13,10 @@ import '../widgets.dart';
 /// Server ki default had (MAX_UPLOAD_PDF_MB). Server isay dobara check karta hai.
 const int kMaxPdfBytes = 50 * 1024 * 1024;
 
-/// Kitab ki PDF upload (sirf school admin): subject, naam, PDF, progress, dobara koshish.
+/// Kitab ki PDF upload (admin: school book, teacher: apni book): subject, naam, PDF, progress, dobara koshish.
 class UploadBookScreen extends StatefulWidget {
-  const UploadBookScreen({super.key});
+  const UploadBookScreen({super.key, this.scan = false});
+  final bool scan; // true: PDF ki jagah camera se scan
 
   @override
   State<UploadBookScreen> createState() => _UploadBookScreenState();
@@ -23,6 +26,8 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
   late AppState _s;
   bool _started = false;
   final _title = TextEditingController();
+  final _class = TextEditingController();
+  final _board = TextEditingController();
   List<Subject> _subjects = [];
   bool _loadingSubjects = true;
   String? _subjectsError;
@@ -46,6 +51,8 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
   @override
   void dispose() {
     _title.dispose();
+    _class.dispose();
+    _board.dispose();
     super.dispose();
   }
 
@@ -109,6 +116,7 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
       setState(() => _error = 'Enter the book name.');
       return;
     }
+    if (widget.scan) return _createScan();
     if (f == null || f.path == null) {
       setState(() => _error = 'Choose a PDF first.');
       return;
@@ -123,7 +131,12 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
     try {
       await _s.api.upload(
         'books/',
-        fields: {'subject': '$_sid', 'title': _title.text.trim()},
+        fields: {
+          'subject': '$_sid',
+          'title': _title.text.trim(),
+          'class_name': _class.text.trim(),
+          'board': _board.text.trim(),
+        },
         fileField: 'file',
         filePath: f.path!,
         fileName: f.name,
@@ -142,6 +155,66 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
     }
   }
 
+  /// Server par draft scan book banao, phir pages wali screen.
+  Future<void> _createScan() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final r = await _s.api.post('books/scan/', body: {
+        'subject': _sid,
+        'title': _title.text.trim(),
+        'class_name': _class.text.trim(),
+        'board': _board.text.trim(),
+      });
+      final book = r['book'] as Map;
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement<bool, bool>(MaterialPageRoute(
+          builder: (_) => ScanPagesScreen(bookId: asInt(book['id']), title: (book['title'] as String?) ?? '')));
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = errText(e);
+        });
+      }
+    }
+  }
+
+  Future<void> _newSubject() async {
+    var typed = '';
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New subject'),
+        content: TextField(
+          autofocus: true,
+          onChanged: (v) => typed = v,
+          decoration: const InputDecoration(labelText: 'Subject name'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, typed.trim()), child: const Text('Add')),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty) return;
+    try {
+      final r = await _s.api.post('subjects/', body: {'name': name});
+      final added = Subject.fromJson(Map<String, dynamic>.from(r['subject'] as Map));
+      _s.libraryChanged();
+      if (!mounted) return;
+      setState(() {
+        _subjects = [..._subjects, added];
+        _sid = added.id;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = errText(e));
+    }
+  }
+
   Widget _subjectPicker() {
     if (_loadingSubjects) return const SkeletonBox(height: 40);
     if (_subjectsError != null) {
@@ -151,10 +224,6 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
           TextButton(onPressed: _loadSubjects, child: const Text('Again')),
         ],
       );
-    }
-    if (_subjects.isEmpty) {
-      return const Text('No subjects yet. First create a subject from "Subjects" in the Books tab.',
-          style: TextStyle(color: AppColors.muted));
     }
     return Wrap(
       spacing: 8,
@@ -166,6 +235,11 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
             selected: _sid == sub.id,
             onSelected: _busy ? null : (_) => setState(() => _sid = sub.id),
           ),
+        ActionChip(
+          avatar: const Icon(Icons.add, size: 18),
+          label: const Text('New subject'),
+          onPressed: _busy ? null : _newSubject,
+        ),
       ],
     );
   }
@@ -176,11 +250,16 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Upload book')),
+        appBar: AppBar(title: Text(widget.scan ? 'Scan a book' : 'Upload book')),
         body: CenteredForm(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(
+                _s.isAdmin ? 'Everyone in your school will see this book.' : 'Only you and your school admin will see this book.',
+                style: const TextStyle(color: AppColors.muted),
+              ),
+              const SizedBox(height: 14),
               Text('Subject', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),
               _subjectPicker(),
@@ -191,8 +270,22 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
                 textInputAction: TextInputAction.done,
                 decoration: const InputDecoration(labelText: 'Book name', prefixIcon: Icon(Icons.title)),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _class,
+                enabled: !_busy,
+                maxLength: 50,
+                decoration: const InputDecoration(labelText: 'Class (optional)', counterText: ''),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _board,
+                enabled: !_busy,
+                maxLength: 80,
+                decoration: const InputDecoration(labelText: 'Board (optional)', counterText: ''),
+              ),
               const SizedBox(height: 18),
-              AppCard(
+              if (!widget.scan) AppCard(
                 onTap: _busy ? null : _pick,
                 child: Row(
                   children: [
@@ -213,7 +306,7 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
                   ],
                 ),
               ),
-              if (_busy) ...[
+              if (_busy && !widget.scan) ...[
                 const SizedBox(height: 20),
                 LinearProgressIndicator(
                   value: _progress >= 1 ? null : _progress,
@@ -233,7 +326,7 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
                 Text(_error!, style: const TextStyle(color: AppColors.danger)),
               ],
               const SizedBox(height: 22),
-              if (_busy)
+              if (_busy && !widget.scan)
                 OutlinedButton(
                   onPressed: () => _cancel?.cancel(),
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
@@ -241,8 +334,8 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
                 )
               else
                 FilledButton(
-                  onPressed: _upload,
-                  child: Text(_error != null && f != null ? 'Try again' : 'Upload'),
+                  onPressed: _busy ? null : _upload,
+                  child: Text(widget.scan ? 'Continue to scan' : (_error != null && f != null ? 'Try again' : 'Upload')),
                 ),
             ],
           ),

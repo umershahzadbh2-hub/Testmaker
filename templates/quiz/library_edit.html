@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}{{ book.title }}{% endblock %}{% block content %}
+<p><a href="{% url 'library_list' %}">&larr; Global Library</a></p>
+<h1>{{ book.title }}</h1>
+<p class="mut">{{ book.page_count }} pages</p>
+<div class="card"><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Save</button></form></div>
+<div class="card"><a class="btn" href="{% url 'book_chapters' book.pk %}">📑 Chapters / Auto-detect</a>
+{% if book.file %}<a class="btn sec" href="{% url 'book_file' book.pk %}" target="_blank">PDF kholein</a>{% elif book.source == 'scan' and book.page_count %}<a class="btn sec" href="{% url 'book_viewer' book.pk %}" target="_blank">Pages dekhein</a>{% endif %}</div>
+<div class="card"><p class="help">Delete karne se yeh kitab har school se hat jati hai. Bane hue sawal bank mein rehte hain, magar is kitab ki purani requests mit jati hain.
+Sirf chhupana ho to status "Draft" kar dein.</p>
+<form method="post" action="{% url 'library_delete' book.pk %}" onsubmit="return confirm('Yeh kitab sab schools se hata dein?')">{% csrf_token %}<button class="btn red">Kitab hatayein</button></form></div>
+{% endblock %}

@@ -1,0 +1,553 @@
+{% extends "base.html" %}{% block title %}Scan se kitab{% endblock %}{% block content %}
+<style>
+.pg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pg{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.pg .th{position:relative;aspect-ratio:3/4;background:var(--bg);border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.pg .th img{width:100%;height:100%;object-fit:contain}
+.pg .no{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.65);color:#fff;border-radius:10px;padding:1px 8px;font-size:.8rem}
+.pg .st{position:absolute;right:4px;top:4px;border-radius:10px;padding:1px 8px;font-size:.75rem;color:#fff;background:#6b7280}
+.pg .st.done{background:var(--ok)}.pg .st.error{background:var(--bad)}.pg .st.uploading{background:var(--pri)}
+.pg .act{display:flex;flex-wrap:wrap;gap:4px}
+.pg .act button{flex:1 1 28px;min-width:30px;padding:6px 0;border:1px solid var(--bd);background:var(--card);color:var(--ink);border-radius:6px;font-size:1rem;cursor:pointer}
+.pg .act button:disabled{opacity:.35}
+.pg .er{color:var(--bad);font-size:.78rem}
+.bar{height:10px;background:var(--bd);border-radius:6px;overflow:hidden;margin:10px 0 4px}.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;display:flex;align-items:center;justify-content:center;padding:10px}
+.modal[hidden]{display:none}
+.modal .box{background:var(--card);color:var(--ink);border-radius:12px;padding:14px;max-width:560px;width:100%;max-height:96vh;overflow:auto}
+.cropwrap{position:relative;display:inline-block;max-width:100%;line-height:0;margin:0 auto}
+.cropwrap img{max-width:100%;max-height:52vh;display:block}
+.cropwrap .sh{position:absolute;background:rgba(0,0,0,.55)}
+.cropwrap .fr{position:absolute;border:2px solid #fff;box-sizing:border-box}
+.rng{display:grid;grid-template-columns:70px 1fr 40px;gap:6px;align-items:center;margin:6px 0}
+.rng input{padding:0}
+[hidden]{display:none!important}
+</style>
+<p><a href="{% url 'book_list' %}">&larr; Kitabein</a></p>
+<h1>📷 Scan se kitab</h1>
+{% csrf_token %}
+
+<div class="card" id="setup" hidden>
+<p class="help" id="setup-help"></p>
+<label>Kitab ka naam</label><input id="f-title" maxlength="200" placeholder="Maslan: Biology Class 9">
+<div id="subj-wrap"><label>Subject</label><select id="f-subject"></select>
+<input id="f-subject-new" maxlength="100" placeholder="Naye subject ka naam" hidden style="margin-top:6px"></div>
+<div id="subj-global" hidden><label>Subject</label><input id="f-subject-name" maxlength="100" placeholder="Maslan: Biology"></div>
+<div class="grid"><div><label>Class (optional)</label><input id="f-class" maxlength="50"></div>
+<div><label>Board (optional)</label><input id="f-board" maxlength="80"></div></div>
+<p id="setup-err" class="wrong"></p>
+<p><button class="btn big" id="btn-start" type="button">Scan shuru karein</button></p>
+</div>
+
+<div id="scanner" hidden>
+<div class="card">
+<b id="bk-title"></b> <span class="mut" id="bk-meta"></span>
+<p class="help">Har page ki saaf tasveer lein: poora page nazar aaye, roshni theek ho. Upload se pehle tasveer khud chhoti ho jati hai.</p>
+<p style="margin:6px 0">
+<button class="btn big" id="btn-cam" type="button">📷 Page scan karein</button>
+<button class="btn big sec" id="btn-gal" type="button">🖼 Gallery se</button></p>
+<input type="file" id="in-cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="in-gal" accept="image/*" multiple hidden>
+<input type="file" id="in-retake" accept="image/*" capture="environment" hidden>
+<div class="bar"><i id="bar-i"></i></div>
+<div class="mut" id="status"></div>
+<p id="err" class="wrong" style="margin:6px 0"></p>
+<p style="margin-top:8px">
+<button class="btn" id="btn-upload" type="button">⬆ Upload karein</button>
+<button class="btn" id="btn-finish" type="button" disabled>✔ Book mukammal karein</button></p>
+</div>
+<div class="pg-grid" id="grid"></div>
+<div class="card mut" id="empty">Abhi koi page nahi. Upar "Page scan karein" dabayein.</div>
+</div>
+
+<div class="modal" id="cropm" hidden><div class="box">
+<b>✂ Crop</b>
+<p class="help">Slider se kinare kaatein, phir "Crop lagayein".</p>
+<div style="text-align:center"><div class="cropwrap" id="cw"><img id="cimg" alt=""><i class="sh" id="s-t"></i><i class="sh" id="s-b"></i><i class="sh" id="s-l"></i><i class="sh" id="s-r"></i><i class="fr" id="s-f"></i></div></div>
+<div class="rng"><span>Bayen</span><input type="range" id="r-l" min="0" max="40" value="0"><span id="v-l">0%</span></div>
+<div class="rng"><span>Upar</span><input type="range" id="r-t" min="0" max="40" value="0"><span id="v-t">0%</span></div>
+<div class="rng"><span>Dayen</span><input type="range" id="r-r" min="0" max="40" value="0"><span id="v-r">0%</span></div>
+<div class="rng"><span>Neeche</span><input type="range" id="r-b" min="0" max="40" value="0"><span id="v-b">0%</span></div>
+<p><button class="btn" id="crop-ok" type="button">Crop lagayein</button> <button class="btn sec" id="crop-cancel" type="button">Wapas</button></p>
+</div></div>
+
+{{ config|json_script:"scan-config" }}
+<script>
+{% verbatim %}
+/*CORE-START*/
+// Upload queue ka dimagh (DOM se alag, taake test ho sake). api.add/replace/remove/reorder Promise dete hain;
+// galti par {network:true} ya {status, code, message, next_number} reject karte hain.
+function createScanCore(api, opts) {
+  opts = opts || {};
+  var sleep = opts.sleep || function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var retries = opts.retries == null ? 3 : opts.retries;
+  var backoff = opts.backoff || [1000, 3000, 8000];
+  var maxPages = opts.maxPages || 400;
+  var onChange = opts.onChange || function () {};
+  var items = [], seq = 0, running = false;
+
+  function uid() { seq += 1; return 'i' + seq; }
+  function emit() { onChange(items); }
+  function doneItems() { return items.filter(function (i) { return i.state === 'done'; }); }
+  function byId(id) { return items.filter(function (i) { return i.id === id; })[0]; }
+  function isRetryable(e) { return !!e && (e.network || e.status >= 500 || e.status === 429); }
+
+  async function attempt(it, number) {
+    for (var t = 0; t <= retries; t++) {
+      try {
+        var r = await api.add(it, number);
+        return { ok: true, page: r && r.page };
+      } catch (e) {
+        if (isRetryable(e)) {
+          it.maybeSent = true;             // shayad server ne page rakh liya ho, jawab na aaya ho
+          if (t < retries) { await sleep(backoff[Math.min(t, backoff.length - 1)] * (e.status === 429 ? 3 : 1)); continue; }
+          return { ok: false, retry: true, error: 'Internet ya server ka masla. Connection theek hote hi "Dobara bhejein" dabayein.' };
+        }
+        if (e && e.status === 409 && e.code === 'page_exists') {
+          if (it.maybeSent && e.next_number === number + 1) return { ok: true };     // pichli koshish kamyab thi
+          return { ok: false, conflict: true, error: 'Server par pages is page se alag hain. Page dobara khol kar jaari rakhein.' };
+        }
+        return { ok: false, fatal: true, error: (e && e.message) || 'Page upload nahi ho saka.' };
+      }
+    }
+  }
+
+  var core = {
+    items: function () { return items; },
+    isRunning: function () { return running; },
+    counts: function () {
+      var d = doneItems().length;
+      return { done: d, total: items.length, left: items.length - d };
+    },
+    loadServer: function (pages) {
+      var pend = items.filter(function (i) { return i.state !== 'done'; });
+      items = pages.map(function (p) {
+        return { id: uid(), state: 'done', number: p.number, url: p.image_url, size: p.size };
+      }).concat(pend);
+      emit();
+    },
+    addPending: function (data) {
+      if (items.length >= maxPages) throw new Error('Ek book mein ' + maxPages + ' se zyada pages nahi ho sakte.');
+      var it = { id: uid(), state: 'pending', number: 0 };
+      for (var k in data) it[k] = data[k];
+      items.push(it); emit(); return it;
+    },
+    removePending: function (id) {
+      items = items.filter(function (i) { return !(i.id === id && i.state !== 'done' && i.state !== 'uploading'); });
+      emit();
+    },
+    replacePending: function (id, data) {
+      var it = byId(id);
+      if (!it || it.state === 'done' || it.state === 'uploading') return null;
+      for (var k in data) it[k] = data[k];
+      it.state = 'pending'; it.error = null; it.fatal = false; it.maybeSent = false;
+      emit(); return it;
+    },
+    movePending: function (id, dir) {
+      var idx = [];
+      items.forEach(function (i, n) { if (i.state !== 'done' && i.state !== 'uploading') idx.push(n); });
+      var pos = idx.indexOf(items.indexOf(byId(id)));
+      var to = pos + dir;
+      if (pos < 0 || to < 0 || to >= idx.length) return false;
+      var a = idx[pos], b = idx[to], tmp = items[a];
+      items[a] = items[b]; items[b] = tmp;
+      emit(); return true;
+    },
+    // ---- server par ban chuke pages (foran API chalti hai)
+    deleteDone: async function (id) {
+      var it = byId(id);
+      await api.remove(it.number);
+      items = items.filter(function (i) { return i.id !== id; });
+      items.forEach(function (i) { if (i.state === 'done' && i.number > it.number) i.number -= 1; });
+      emit();
+    },
+    moveDone: async function (id, dir) {
+      var d = doneItems(), pos = d.indexOf(byId(id)), to = pos + dir;
+      if (pos < 0 || to < 0 || to >= d.length) return false;
+      var order = d.map(function (i) { return i.number; });
+      var t = order[pos]; order[pos] = order[to]; order[to] = t;          // naye tarteeb mein purane numbers
+      await api.reorder(order);
+      var first = items.indexOf(d[0]);
+      var swapped = d.slice(); var x = swapped[pos]; swapped[pos] = swapped[to]; swapped[to] = x;
+      for (var n = 0; n < swapped.length; n++) { items[first + n] = swapped[n]; swapped[n].number = n + 1; }
+      emit(); return true;
+    },
+    replaceDone: async function (id, data) {
+      var it = byId(id);
+      await api.replace(it.number, data);
+      for (var k in data) if (k !== 'blob') it[k] = data[k];
+      if (data.blob) it.blob = data.blob;
+      emit();
+    },
+    // ---- baqi (pending) pages ek ek karke, tarteeb se. Pehli nakami par ruk jata hai.
+    uploadAll: async function () {
+      if (running) return { ok: false, busy: true };
+      running = true;
+      try {
+        for (;;) {
+          var it = items.filter(function (i) { return i.state !== 'done'; })[0];
+          if (!it) return { ok: true };
+          var number = doneItems().length + 1;
+          it.state = 'uploading'; it.error = null; emit();
+          var res = await attempt(it, number);
+          if (!res.ok) { it.state = 'error'; it.error = res.error; it.fatal = !!res.fatal; emit(); return res; }
+          it.state = 'done'; it.number = number;
+          if (res.page && res.page.image_url) it.url = res.page.image_url;
+          emit();
+        }
+      } finally { running = false; }
+    }
+  };
+  return core;
+}
+/*CORE-END*/
+
+if (typeof document !== 'undefined' && document.getElementById('scan-config')) (function () {
+  var CFG = JSON.parse(document.getElementById('scan-config').textContent);
+  var LIM = CFG.limits;
+  var MAX_SIDE = 2000;
+  var $ = function (id) { return document.getElementById(id); };
+  var csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  var book = CFG.book || null;
+  var core = null;
+
+  // ---------------------------------------------------------------- server se baat
+  async function call(method, url, body) {
+    var opt = { method: method, credentials: 'same-origin', headers: { 'X-CSRFToken': csrf, 'Accept': 'application/json' } };
+    if (body instanceof FormData) opt.body = body;
+    else if (body) { opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 90000);
+    opt.signal = ctl.signal;
+    var resp, data;
+    try { resp = await fetch(url, opt); }
+    catch (e) { throw { network: true, message: 'Internet nahi hai ya server tak nahi pahunch saka.' }; }
+    finally { clearTimeout(timer); }
+    try { data = await resp.json(); } catch (e) { data = null; }
+    if (resp.status === 302 || (resp.redirected && /login/.test(resp.url))) throw { status: 401, message: 'Dobara login karein.' };
+    if (!resp.ok || !data || data.ok === false) {
+      var err = data || {}; err.status = resp.status; err.message = err.error || 'Server ne kaam nahi kiya (' + resp.status + ').';
+      throw err;
+    }
+    return data;
+  }
+  var pagesUrl = function () { return CFG.books_base + book.id + '/pages/'; };
+  function form(blob, extra) {
+    var f = new FormData();
+    f.append('image', blob, 'page.' + (blob.type === 'image/webp' ? 'webp' : 'jpg'));
+    for (var k in (extra || {})) f.append(k, extra[k]);
+    return f;
+  }
+  var api = {
+    add: function (it, number) { return call('POST', pagesUrl(), form(it.blob, { number: number })); },
+    replace: function (number, data) { return call('POST', pagesUrl() + number + '/', form(data.blob)); },
+    remove: function (number) { return call('DELETE', pagesUrl() + number + '/'); },
+    reorder: function (order) { return call('POST', pagesUrl() + 'reorder/', { order: order }); }
+  };
+
+  // ---------------------------------------------------------------- image chhoti karna / rotate / crop
+  function loadImage(blob) {
+    return new Promise(function (res, rej) {
+      var u = URL.createObjectURL(blob), im = new Image();
+      im.onload = function () { URL.revokeObjectURL(u); res(im); };
+      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('Yeh image khul nahi saki.')); };
+      im.src = u;
+    });
+  }
+  async function toDrawable(blob) {
+    if (window.createImageBitmap) {
+      try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch (e) { /* purana browser */ }
+    }
+    return loadImage(blob);          // naye browsers EXIF rotation khud lagate hain
+  }
+  function canvasToBlob(c) {
+    return new Promise(function (res, rej) {
+      c.toBlob(function (b) {
+        if (b && b.type === 'image/webp') return res(b);
+        c.toBlob(function (j) { j ? res(j) : rej(new Error('Image nahi ban saki.')); }, 'image/jpeg', 0.85);   // WebP na ho to JPEG
+      }, 'image/webp', 0.8);
+    });
+  }
+  async function processBlob(blob, ops) {
+    ops = ops || {};
+    var src = await toDrawable(blob);
+    var sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+    var rot = (((ops.rot || 0) % 360) + 360) % 360, odd = rot % 180 !== 0;
+    var rw = odd ? sh : sw, rh = odd ? sw : sh;
+    var c1 = document.createElement('canvas'); c1.width = rw; c1.height = rh;
+    var x = c1.getContext('2d'); x.translate(rw / 2, rh / 2); x.rotate(rot * Math.PI / 180); x.drawImage(src, -sw / 2, -sh / 2);
+    if (src.close) src.close();
+    var cr = ops.crop || { l: 0, t: 0, r: 0, b: 0 };
+    var cx = Math.round(rw * cr.l), cy = Math.round(rh * cr.t);
+    var cw = Math.max(1, Math.round(rw * (1 - cr.l - cr.r))), ch = Math.max(1, Math.round(rh * (1 - cr.t - cr.b)));
+    var k = Math.min(1, MAX_SIDE / Math.max(cw, ch));
+    var c2 = document.createElement('canvas'); c2.width = Math.max(1, Math.round(cw * k)); c2.height = Math.max(1, Math.round(ch * k));
+    c2.getContext('2d').drawImage(c1, cx, cy, cw, ch, 0, 0, c2.width, c2.height);
+    c1.width = c1.height = 0;
+    var out = await canvasToBlob(c2);
+    c2.width = c2.height = 0;
+    return out;
+  }
+
+  // ---------------------------------------------------------------- adhoori (pending) pages browser mein mehfooz (IndexedDB)
+  var DB = null;
+  function idb() {
+    if (DB) return DB;
+    DB = new Promise(function (res, rej) {
+      try {
+        var r = indexedDB.open('testmaker-scan', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('drafts'); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error); };
+      } catch (e) { rej(e); }
+    });
+    return DB;
+  }
+  function idbDo(mode, fn) {
+    return idb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var req = fn(db.transaction('drafts', mode).objectStore('drafts'));
+        req.onsuccess = function () { res(req.result); }; req.onerror = function () { rej(req.error); };
+      });
+    }).catch(function () { return null; });         // private mode wagairah: bina mehfooz kiye chalta rahe
+  }
+  var saveTimer = null;
+  function savePending() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      if (!book) return;
+      var list = core.items().filter(function (i) { return i.state !== 'done' && i.blob; }).map(function (i) { return { blob: i.blob }; });
+      if (list.length) idbDo('readwrite', function (s) { return s.put(list, 'book-' + book.id); });
+      else idbDo('readwrite', function (s) { return s.delete('book-' + book.id); });
+    }, 200);
+  }
+
+  // ---------------------------------------------------------------- screen
+  function thumbOf(it) {
+    if (it.blob) { if (!it.thumb) it.thumb = URL.createObjectURL(it.blob); return it.thumb; }
+    return it.url;
+  }
+  function renew(it, blob) {
+    if (it.thumb) URL.revokeObjectURL(it.thumb);
+    it.blob = blob; it.thumb = URL.createObjectURL(blob);
+  }
+  function btn(label, title, fn, disabled) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.setAttribute('aria-label', title);
+    b.disabled = !!disabled; b.onclick = fn; return b;
+  }
+  var STATE_LABEL = { pending: 'Baqi', uploading: 'Ja raha...', done: 'Ho gaya', error: 'Nakam' };
+  function render() {
+    var items = core.items(), grid = $('grid');
+    grid.textContent = '';
+    var busy = core.isRunning();
+    var firstPending = items.filter(function (i) { return i.state !== 'done'; })[0];
+    items.forEach(function (it, n) {
+      var card = document.createElement('div'); card.className = 'pg';
+      var th = document.createElement('div'); th.className = 'th';
+      var img = document.createElement('img'); img.alt = 'Page ' + (n + 1); img.loading = 'lazy'; img.src = thumbOf(it);
+      var no = document.createElement('span'); no.className = 'no'; no.textContent = n + 1;
+      var st = document.createElement('span'); st.className = 'st ' + it.state; st.textContent = STATE_LABEL[it.state];
+      th.appendChild(img); th.appendChild(no); th.appendChild(st); card.appendChild(th);
+      if (it.error) { var er = document.createElement('div'); er.className = 'er'; er.textContent = it.error; card.appendChild(er); }
+      var lock = busy && it.state === 'uploading' || !!it.working;
+      var act = document.createElement('div'); act.className = 'act';
+      act.appendChild(btn('↻', 'Ghumayein', function () { edit(it, { rot: 90 }); }, lock));
+      act.appendChild(btn('✂', 'Crop', function () { openCrop(it); }, lock));
+      act.appendChild(btn('📷', 'Dobara lein', function () { retake(it); }, lock));
+      var group = items.filter(function (i) { return (i.state === 'done') === (it.state === 'done'); });
+      var gi = group.indexOf(it);
+      act.appendChild(btn('◀', 'Pehle karein', function () { move(it, -1); }, lock || gi === 0 || busy));
+      act.appendChild(btn('▶', 'Baad mein karein', function () { move(it, 1); }, lock || gi === group.length - 1 || busy));
+      act.appendChild(btn('🗑', 'Hatayein', function () { remove(it); }, lock));
+      card.appendChild(act);
+      grid.appendChild(card);
+    });
+    $('empty').hidden = items.length > 0;
+    var c = core.counts();
+    $('bar-i').style.width = (c.total ? Math.round(100 * c.done / c.total) : 0) + '%';
+    var parts = [];
+    parts.push(c.total + ' page' + (c.total === 1 ? '' : 's'));
+    if (c.total) parts.push(c.done + ' upload ho chuke, ' + c.left + ' baqi');
+    parts.push('(zyada se zyada ' + LIM.max_pages + ')');
+    $('status').textContent = parts.join(' · ');
+    var up = $('btn-upload');
+    up.disabled = busy || c.left === 0;
+    var hadError = items.some(function (i) { return i.state === 'error'; });
+    up.textContent = busy ? '⏳ Upload ho raha hai...' : hadError ? '🔁 Dobara bhejein (' + c.left + ' baqi)' : '⬆ Upload karein' + (c.left ? ' (' + c.left + ')' : '');
+    $('btn-finish').disabled = busy || c.total === 0 || c.left > 0;
+  }
+
+  function showErr(msg) { $('err').textContent = msg || ''; }
+
+  // ---------------------------------------------------------------- pages lena
+  var adding = Promise.resolve();
+  function addFiles(files) {
+    Array.prototype.forEach.call(files, function (f) {
+      adding = adding.then(async function () {      // ek waqt mein ek image (memory bachane ke liye)
+        try {
+          if (core.items().length >= LIM.max_pages) throw new Error('Ek book mein ' + LIM.max_pages + ' se zyada pages nahi ho sakte.');
+          showErr('');
+          var blob = await processBlob(f);
+          core.addPending({ blob: blob });
+          savePending();
+        } catch (e) { showErr(e.message || 'Image process nahi ho saki.'); }
+      });
+    });
+  }
+  async function edit(it, ops, src) {
+    if (it.working) return;
+    it.working = true; render(); showErr('');
+    try {
+      var base = src || it.blob || await (await fetch(it.url, { credentials: 'same-origin' })).blob();
+      var nb = await processBlob(base, ops);
+      if (it.state === 'done') {
+        await core.replaceDone(it.id, { blob: nb });
+        renew(it, nb);
+      } else {
+        renew(it, nb);
+        core.replacePending(it.id, { blob: nb, thumb: it.thumb });
+      }
+      savePending();
+    } catch (e) { showErr(e.message || 'Page badla nahi ja saka.'); }
+    it.working = false; render();
+  }
+  var retakeFor = null;
+  function retake(it) { retakeFor = it; $('in-retake').click(); }
+  async function move(it, dir) {
+    try { showErr(''); it.state === 'done' ? await core.moveDone(it.id, dir) : core.movePending(it.id, dir); savePending(); }
+    catch (e) { showErr(e.message || 'Tarteeb nahi badli.'); }
+    render();
+  }
+  async function remove(it) {
+    if (!confirm('Yeh page hata dein?')) return;
+    try {
+      showErr('');
+      if (it.state === 'done') await core.deleteDone(it.id); else core.removePending(it.id);
+      if (it.thumb) URL.revokeObjectURL(it.thumb);
+      savePending();
+    } catch (e) { showErr(e.message || 'Page hata nahi saka.'); }
+    render();
+  }
+
+  // ---------------------------------------------------------------- crop
+  var cropItem = null, cropBase = null, cropUrl = null;
+  var SIDES = ['l', 't', 'r', 'b'];
+  function cropVals() { var v = {}; SIDES.forEach(function (s) { v[s] = (+$('r-' + s).value) / 100; }); return v; }
+  function drawCrop() {
+    var v = cropVals();
+    SIDES.forEach(function (s) { $('v-' + s).textContent = Math.round(v[s] * 100) + '%'; });
+    var set = function (id, css) { var e = $(id); for (var k in css) e.style[k] = css[k]; };
+    set('s-t', { left: 0, right: 0, top: 0, height: v.t * 100 + '%' });
+    set('s-b', { left: 0, right: 0, bottom: 0, height: v.b * 100 + '%' });
+    set('s-l', { left: 0, top: v.t * 100 + '%', bottom: v.b * 100 + '%', width: v.l * 100 + '%' });
+    set('s-r', { right: 0, top: v.t * 100 + '%', bottom: v.b * 100 + '%', width: v.r * 100 + '%' });
+    set('s-f', { left: v.l * 100 + '%', top: v.t * 100 + '%', right: v.r * 100 + '%', bottom: v.b * 100 + '%' });
+  }
+  async function openCrop(it) {
+    try {
+      cropItem = it;
+      cropBase = it.blob || await (await fetch(it.url, { credentials: 'same-origin' })).blob();
+      if (cropUrl) URL.revokeObjectURL(cropUrl);
+      cropUrl = URL.createObjectURL(cropBase);
+      $('cimg').src = cropUrl;
+      SIDES.forEach(function (s) { $('r-' + s).value = 0; });
+      drawCrop(); $('cropm').hidden = false;
+    } catch (e) { showErr('Page khul nahi saka.'); }
+  }
+  function closeCrop() { $('cropm').hidden = true; if (cropUrl) { URL.revokeObjectURL(cropUrl); cropUrl = null; } }
+  SIDES.forEach(function (s) { $('r-' + s).addEventListener('input', function () {
+    var v = cropVals();                                       // ek taraf se doosri taraf na kat jaye
+    if (v.l + v.r > 0.8) $('r-' + s).value = Math.round((0.8 - (s === 'l' ? v.r : v.l)) * 100);
+    if (v.t + v.b > 0.8) $('r-' + s).value = Math.round((0.8 - (s === 't' ? v.b : v.t)) * 100);
+    drawCrop();
+  }); });
+  $('crop-cancel').onclick = closeCrop;
+  $('crop-ok').onclick = function () {
+    var v = cropVals(), it = cropItem, base = cropBase;
+    closeCrop();
+    if (v.l || v.t || v.r || v.b) edit(it, { crop: v }, base);
+  };
+
+  // ---------------------------------------------------------------- upload aur finish
+  async function upload() {
+    showErr('');
+    var p = core.uploadAll(); render();
+    var res = await p;
+    savePending(); render();
+    if (!res.ok && !res.busy) showErr(res.error || '');
+    return res;
+  }
+  $('btn-upload').onclick = upload;
+  window.addEventListener('online', function () {            // internet wapas aaye to baqi pages khud chal parein
+    if (core && !core.isRunning() && core.items().some(function (i) { return i.state === 'error' && !i.fatal; })) upload();
+  });
+  window.addEventListener('beforeunload', function (e) {
+    if (core && core.isRunning()) { e.preventDefault(); e.returnValue = ''; }
+  });
+  $('btn-finish').onclick = async function () {
+    this.disabled = true; showErr('');
+    try {
+      var r = await call('POST', CFG.books_base + book.id + '/finish/');
+      if (r.book) await idbDo('readwrite', function (s) { return s.delete('book-' + book.id); });
+      location.href = CFG.books_base + book.id + (book.scope === 'global' ? '/chapters/' : '/');
+    } catch (e) { showErr(e.message || 'Book mukammal nahi hui.'); render(); }
+  };
+
+  // ---------------------------------------------------------------- shuru
+  $('btn-cam').onclick = function () { $('in-cam').click(); };
+  $('btn-gal').onclick = function () { $('in-gal').click(); };
+  $('in-cam').onchange = function () { addFiles(this.files); this.value = ''; };
+  $('in-gal').onchange = function () { addFiles(this.files); this.value = ''; };
+  $('in-retake').onchange = function () {
+    var f = this.files[0], it = retakeFor; this.value = '';
+    if (f && it) edit(it, {}, f);
+  };
+
+  async function startScanner() {
+    $('setup').hidden = true; $('scanner').hidden = false;
+    $('bk-title').textContent = book.title;
+    $('bk-meta').textContent = [book.subject, book.class_name ? 'Class ' + book.class_name : '', book.board].filter(Boolean).join(' · ');
+    core = createScanCore(api, { maxPages: LIM.max_pages, onChange: render });
+    try {
+      var r = await call('GET', pagesUrl());
+      core.loadServer(r.pages);
+      var saved = await idbDo('readonly', function (s) { return s.get('book-' + book.id); });
+      (saved || []).forEach(function (x) { if (x && x.blob) core.addPending({ blob: x.blob }); });
+    } catch (e) { showErr(e.message || 'Pages ki list nahi aayi.'); }
+    render();
+    if (core.items().some(function (i) { return i.state !== 'done'; })) showErr('Pichli dafa ke kuch pages upload hona baqi hain. "Upload karein" dabayein.');
+  }
+
+  if (book) { startScanner(); return; }
+
+  $('setup').hidden = false;
+  $('setup-help').textContent = CFG.scope === 'global' ? 'Yeh Global Library ki kitab hogi: har school ko nazar aayegi (jab aap "mukammal" karein).'
+    : CFG.scope === 'school' ? 'Yeh kitab poore school ko nazar aayegi.'
+    : 'Yeh kitab "Meri Books" mein rahegi: sirf aap aur aap ke school admin ko nazar aayegi.';
+  if (CFG.scope === 'global') { $('subj-wrap').hidden = true; $('subj-global').hidden = false; }
+  else {
+    var sel = $('f-subject');
+    CFG.subjects.forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = s.name; sel.appendChild(o); });
+    var nw = document.createElement('option'); nw.value = ''; nw.textContent = '➕ Naya subject'; sel.appendChild(nw);
+    var sync = function () { $('f-subject-new').hidden = sel.value !== ''; };
+    sel.onchange = sync; sync();
+  }
+  $('btn-start').onclick = async function () {
+    var b = this; $('setup-err').textContent = '';
+    var f = new FormData();
+    f.append('title', $('f-title').value); f.append('class_name', $('f-class').value); f.append('board', $('f-board').value);
+    f.append('scope', CFG.scope);
+    if (CFG.scope === 'global') f.append('subject_name', $('f-subject-name').value);
+    else if ($('f-subject').value) f.append('subject', $('f-subject').value);
+    else f.append('subject_name', $('f-subject-new').value);
+    b.disabled = true;
+    try {
+      var r = await call('POST', CFG.scan_books_url, f);
+      book = r.book;
+      history.replaceState(null, '', CFG.scan_new_url + '?book=' + book.id);
+      startScanner();
+    } catch (e) { $('setup-err').textContent = e.message || 'Book nahi ban saki.'; b.disabled = false; }
+  };
+})();
+{% endverbatim %}
+</script>
+{% endblock %}

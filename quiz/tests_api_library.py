@@ -198,12 +198,12 @@ class BookUploadTests(LibraryBase):
         web.login(username="sana", password=PW)                          # school ka teacher web par bhi dekhta hai
         self.assertContains(web.get(reverse("book_list")), "My Book")
 
-    def test_teacher_cannot_upload(self):
+    def test_teacher_upload_is_personal(self):
         sid = self.add_subject(self.a)
         r = self.upload(self.t, pdf_bytes(), sid)
-        self.assertEqual(r.status_code, 403)
-        self.assertIn("school admin", r.json()["error"])
-        self.assertEqual(Book.objects.count(), 0)
+        self.assertEqual(r.status_code, 201, r.content)
+        book = Book.objects.get()
+        self.assertEqual((book.owner, book.scope), (self.sana, Book.PERSONAL))
 
     def test_rejections_have_clear_messages(self):
         sid = self.add_subject(self.a)

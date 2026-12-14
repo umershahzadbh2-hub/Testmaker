@@ -7,9 +7,10 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'chapter_editor.dart';
 
-/// Kitab ke chapters: dekhna (sab), add/edit/delete aur auto-detect (sirf school admin).
+/// Kitab ke chapters: dekhna (sab), add/edit/delete aur auto-detect (sirf jis ko book badalne ki ijazat ho: can_edit).
 class ChaptersScreen extends StatefulWidget {
-  const ChaptersScreen({super.key, required this.bookId, required this.bookTitle});
+  const ChaptersScreen({super.key, required this.bookId, required this.bookTitle, required this.canEdit});
+  final bool canEdit; // server ka can_edit
   final int bookId;
   final String bookTitle;
 
@@ -184,7 +185,7 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
   Widget _body() {
     if (_loading && _items.isEmpty) return const SkeletonList();
     if (_error != null && _items.isEmpty) return ErrorState(message: _error!, onRetry: _load);
-    final admin = _s.isAdmin;
+    final admin = widget.canEdit;
     return RefreshIndicator(
       onRefresh: _load,
       child: Align(
@@ -266,7 +267,7 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final admin = _s.isAdmin;
+    final admin = widget.canEdit;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Chapters'),

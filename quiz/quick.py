@@ -74,7 +74,7 @@ def finish(job, user):
         approved = list(job.questions.filter(approved=True).select_related("chapter"))
         total = int((job.params or {}).get("total_marks") or 0) or sum(q.marks for q in approved)
         paper = Paper.objects.create(
-            owner=user, subject=job.book.subject, source_job=job,
+            owner=user, subject=job.book.subject_for(user), source_job=job,
             title=title_for(job.book.title, total), duration_minutes=duration_for(total))
         paper.questions.set(approved)
         paper.save_order()

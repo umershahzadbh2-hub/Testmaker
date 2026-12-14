@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}Global Library{% endblock %}{% block content %}
+<p><a href="{% url 'ops_dashboard' %}">&larr; Admin dashboard</a></p>
+<h1>🌐 Global Library</h1>
+<p class="mut">Yahan ki "Ready" kitabein har school aur teacher ko nazar aati hain. "Draft" sirf platform admin ko.
+Sirf woh kitabein daalein jin ko share karne ka aap ko haq hai.</p>
+
+<p><a class="btn" href="{% url 'scan_new' %}?scope=global">📷 Scan se global kitab</a></p>
+<div class="card"><details{% if form.is_bound %} open{% endif %}><summary><b>⬆ Nayi kitab upload karein</b></summary>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button class="btn">Upload</button></form></details></div>
+
+<form method="get" class="card"><div class="grid">
+<div><label>Naam</label><input name="q" value="{{ q }}" placeholder="Kitab ka naam"></div>
+{% for f in filters %}<div><label>{{ f.param|title }}</label><select name="{{ f.param }}"><option value="">Sab</option>
+{% for o in f.options %}<option value="{{ o }}"{% if o == f.value %} selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>{% endfor %}
+</div><p><button class="btn">Filter</button>{% if filtered %} <a class="btn sec" href="{% url 'library_list' %}">Saaf karein</a>{% endif %}</p></form>
+
+{% for b in items %}<div class="card"><b>{{ b.title }}</b> <span class="{% if b.status == 'ready' %}good{% else %}wrong{% endif %}">· {{ b.get_status_display }}</span>
+<div class="mut">{% if b.class_name %}Class {{ b.class_name }} · {% endif %}{{ b.display_subject }}{% if b.board %} · {{ b.board }}{% endif %} · {{ b.page_count }} pages · {{ b.nc }} chapters</div>
+<p><a class="btn" href="{% url 'library_edit' b.pk %}">Edit</a> <a class="btn sec" href="{% url 'book_chapters' b.pk %}">Chapters</a></p></div>
+{% empty %}<div class="card mut">{% if filtered %}Is filter mein koi kitab nahi.{% else %}Abhi koi global kitab nahi. Upar se upload karein.{% endif %}</div>{% endfor %}
+{% include "quiz/_pager.html" %}{% endblock %}

@@ -67,7 +67,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete this book?'),
-        content: Text('"${b.title}" PDF will be removed. Questions made from it stay in the question bank.'),
+        content: Text('"${b.title}" will be removed. Questions made from it stay in the question bank.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
           TextButton(
@@ -91,7 +91,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   }
 
   Future<void> _openChapters(Book b) async {
-    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => ChaptersScreen(bookId: b.id, bookTitle: b.title)));
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => ChaptersScreen(bookId: b.id, bookTitle: b.title, canEdit: b.canEdit ?? _s.isAdmin)));
     if (mounted) _load(); // chapters ginti dobara
   }
 
@@ -126,7 +126,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   }
 
   Widget _body(Book b) {
-    final admin = _s.isAdmin;
+    final canEdit = b.canEdit ?? _s.isAdmin;
+    final canDelete = b.canDelete ?? _s.isAdmin;
     return RefreshIndicator(
       onRefresh: _load,
       child: Align(
@@ -145,6 +146,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     Text(b.title, style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 4),
                     Text(b.subjectName, style: const TextStyle(color: AppColors.navyLight)),
+                    Text(
+                      switch (b.scope) { 'global' => 'Global library', 'personal' => 'My Books', _ => 'School book' },
+                      style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                    ),
                     const Divider(height: 24),
                     _row(Icons.auto_stories_outlined, 'Pages', '${b.pageCount}'),
                     _row(Icons.bookmarks_outlined, 'Chapters', '${b.nChapters}'),
@@ -169,8 +174,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           const Text('Chapters', style: TextStyle(fontWeight: FontWeight.w600)),
                           Text(
                             b.nChapters == 0
-                                ? (admin ? 'None yet. Use auto-detect or add them yourself' : 'No chapters yet')
-                                : '${b.nChapters} chapters${admin ? ' (view and edit)' : ''}',
+                                ? (canEdit ? 'None yet. Use auto-detect or add them yourself' : 'No chapters yet')
+                                : '${b.nChapters} chapters${canEdit ? ' (view and edit)' : ''}',
                             style: const TextStyle(color: AppColors.muted, fontSize: 13),
                           ),
                         ],
@@ -245,7 +250,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     ),
                   ),
               ],
-              if (admin) ...[
+              if (canDelete) ...[
                 const SizedBox(height: 24),
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _delete,

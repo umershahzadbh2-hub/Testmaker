@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}{{ book.title }}{% endblock %}{% block content %}
+<h1>{{ book.title }}</h1>
+<p><a href="{% url 'book_detail' book.pk %}">&larr; Kitab</a>{% if shown %} &middot; <a href="{% url 'book_viewer' book.pk %}">Sab pages</a>{% endif %}</p>
+{% if shown %}
+<p class="mut">Pages {{ lo }}{% if hi != lo %}-{{ hi }}{% endif %}. Sawal in pages se bane hain; asal page se milayein.</p>
+{% for p in pages %}<div class="card"><b>Page {{ p.number }}</b><br>
+<img src="{% url 'book_page_image' book.pk p.number %}" alt="Page {{ p.number }}" loading="lazy" style="max-width:100%;height:auto;margin-top:6px"></div>
+{% empty %}<div class="card mut">Yeh pages is book mein nahi hain.</div>{% endfor %}
+{% else %}
+<p class="mut">{{ book.page_count }} pages. Kisi page par dabayein.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">
+{% for p in pages %}<a href="{% url 'book_viewer' book.pk %}?pages={{ p.number }}" style="text-align:center;text-decoration:none">
+<img src="{% url 'book_page_image' book.pk p.number %}" alt="Page {{ p.number }}" loading="lazy" style="width:100%;height:auto;border:1px solid var(--bd);border-radius:6px"><div class="mut">{{ p.number }}</div></a>
+{% empty %}<div class="card mut">Is book mein abhi koi page nahi.</div>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

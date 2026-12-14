@@ -155,6 +155,29 @@ class Api {
     }
   }
 
+  /// Token wali image (scan page) ke bytes.
+  Future<Uint8List> getBytes(String path) async {
+    if (!ServerConfig.isConfigured) {
+      throw ApiException('The app setting is incomplete. Contact the developer.');
+    }
+    final t = token;
+    try {
+      final res = await _client
+          .get(_uri(path, null), headers: {if (t != null) 'Authorization': 'Bearer $t'}).timeout(_stall);
+      if (res.statusCode == 200) return res.bodyBytes;
+      _finish(res.statusCode, utf8.decode(res.bodyBytes, allowMalformed: true), t != null);
+      throw ApiException('The page image could not be loaded.', status: res.statusCode);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('Server ne der laga di. Net check karein aur dobara koshish karein.');
+    } on IOException {
+      throw ApiException('Internet nahi chal raha. Net check karein aur dobara koshish karein.');
+    } on http.ClientException {
+      throw ApiException('Internet nahi chal raha. Net check karein aur dobara koshish karein.');
+    }
+  }
+
   /// Bari file ka multipart upload, sahi progress ke sath (har tukde ke baad flush).
   Future<Map<String, dynamic>> upload(
     String path, {

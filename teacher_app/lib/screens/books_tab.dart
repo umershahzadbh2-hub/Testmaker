@@ -8,10 +8,11 @@ import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'book_detail.dart';
+import 'scan_drafts.dart';
 import 'subjects_sheet.dart';
 import 'upload_book.dart';
 
-/// Books tab: subject chips, search, kitabon ki list (page by page), admin ke liye upload.
+/// Books tab: Global / School / My Books, subject aur class filter, search, PDF upload.
 class BooksTab extends StatefulWidget {
   const BooksTab({super.key});
 
@@ -23,8 +24,12 @@ class _BooksTabState extends State<BooksTab> {
   late AppState _s;
   bool _started = false;
 
-  List<Subject> _subjects = [];
-  int? _sid;
+  String _scope = 'school';
+  bool _tabChosen = false; // user ne khud tab chuna?
+  List<String> _subjects = [];
+  List<String> _classes = [];
+  String? _subject;
+  String? _class;
   String _q = '';
   final _search = TextEditingController();
   Timer? _debounce;
@@ -45,41 +50,25 @@ class _BooksTabState extends State<BooksTab> {
     if (!_started) {
       _started = true;
       _s = AppScope.of(context);
-      _s.libraryTick.addListener(_reload);
+      _s.libraryTick.addListener(_loadBooks);
       _scroll.addListener(_onScroll);
-      Future.microtask(_reload);
+      Future.microtask(_loadBooks);
     }
   }
 
   @override
   void dispose() {
-    _s.libraryTick.removeListener(_reload);
+    _s.libraryTick.removeListener(_loadBooks);
     _debounce?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _reload() async {
-    await Future.wait([_loadSubjects(), _loadBooks()]);
-  }
-
-  Future<void> _loadSubjects() async {
-    try {
-      final r = await _s.getCached('subjects', 'subjects/');
-      if (!mounted) return;
-      setState(() {
-        _subjects = (r.data['subjects'] as List).map((e) => Subject.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-        if (_sid != null && !_subjects.any((x) => x.id == _sid)) _sid = null;
-      });
-    } catch (_) {
-      // galti books ki list dikhayegi
-    }
-  }
-
   Map<String, String> _query(int page) {
-    final q = <String, String>{'page': '$page'};
-    if (_sid != null) q['subject'] = '$_sid';
+    final q = <String, String>{'page': '$page', 'scope': _scope};
+    if (_subject != null) q['subject_name'] = _subject!;
+    if (_class != null) q['class'] = _class!;
     if (_q.isNotEmpty) q['q'] = _q;
     return q;
   }
@@ -89,6 +78,19 @@ class _BooksTabState extends State<BooksTab> {
     _books = replace ? list : [..._books, ...list];
     _page = asInt(d['page']);
     _pages = asInt(d['pages']);
+    final f = (d['filters'] as Map?) ?? const {};
+    _subjects = [for (final e in (f['subjects'] as List?) ?? const []) '$e'];
+    _classes = [for (final e in (f['classes'] as List?) ?? const []) '$e'];
+  }
+
+  /// Pehli dafa: jis tab mein kitab ho wahi kholo (web jaisa: school, global, meri).
+  String? _betterTab(Map<String, dynamic> d) {
+    final counts = d['tab_counts'];
+    if (_tabChosen || counts is! Map || asInt(counts[_scope]) > 0) return null;
+    for (final s in const ['school', 'global', 'personal']) {
+      if (asInt(counts[s]) > 0) return s;
+    }
+    return null;
   }
 
   Future<void> _loadBooks() async {
@@ -98,8 +100,13 @@ class _BooksTabState extends State<BooksTab> {
       if (_books.isEmpty) _loading = true;
     });
     try {
-      final r = await _s.getCached('books:${_sid ?? 0}:$_q', 'books/', query: _query(1));
+      final r = await _s.getCached('books:$_scope:${_subject ?? ''}:${_class ?? ''}:$_q', 'books/', query: _query(1));
       if (!mounted || req != _req) return;
+      final other = _betterTab(r.data);
+      if (other != null) {
+        _scope = other;
+        return _loadBooks();
+      }
       setState(() {
         _apply(r.data, replace: true);
         _offline = r.offline;
@@ -143,9 +150,29 @@ class _BooksTabState extends State<BooksTab> {
     });
   }
 
-  void _pickSubject(int? id) {
-    if (_sid == id) return;
-    setState(() => _sid = id);
+  void _pickTab(String scope) {
+    _tabChosen = true;
+    if (_scope == scope) return;
+    setState(() {
+      _scope = scope;
+      _subject = null;
+      _class = null;
+      _books = [];
+      _offline = false;
+    });
+    _loadBooks();
+  }
+
+  void _pickSubject(String? name) {
+    if (_subject == name) return;
+    setState(() => _subject = name);
+    _loadBooks();
+  }
+
+  void _pickClass(String name) {
+    final next = name.isEmpty ? null : name;
+    if (_class == next) return;
+    setState(() => _class = next);
     _loadBooks();
   }
 
@@ -155,6 +182,37 @@ class _BooksTabState extends State<BooksTab> {
       _s.libraryChanged();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Book uploaded.')));
     }
+  }
+
+  Future<void> _addBook() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+                leading: const Icon(Icons.picture_as_pdf_rounded),
+                title: const Text('Upload PDF'),
+                onTap: () => Navigator.pop(ctx, 'pdf')),
+            ListTile(
+                leading: const Icon(Icons.document_scanner_rounded),
+                title: const Text('Scan with camera'),
+                onTap: () => Navigator.pop(ctx, 'scan')),
+            ListTile(
+                leading: const Icon(Icons.pending_actions_rounded),
+                title: const Text('Unfinished scans'),
+                onTap: () => Navigator.pop(ctx, 'drafts')),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'pdf') return _openUpload();
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+        builder: (_) => choice == 'scan' ? const UploadBookScreen(scan: true) : const ScanDraftsScreen()));
+    _s.libraryChanged();
   }
 
   Future<void> _openBook(Book b) async {
@@ -172,31 +230,28 @@ class _BooksTabState extends State<BooksTab> {
   }
 
   Widget _emptyBody() {
-    final admin = _s.isAdmin;
-    if (_subjects.isEmpty) {
-      return EmptyState(
-        icon: Icons.folder_open_rounded,
-        title: 'No subjects yet',
-        message: admin ? 'Create a subject first, then upload a book.' : 'The school admin has not created any subject yet.',
-        action: admin ? FilledButton(onPressed: _manageSubjects, child: const Text('Create subject')) : null,
-      );
+    if (_q.isNotEmpty || _subject != null || _class != null) {
+      return const EmptyState(icon: Icons.search_off_rounded, title: 'No books found', message: 'Try changing the search or filters.');
     }
-    if (_q.isNotEmpty || _sid != null) {
-      return const EmptyState(icon: Icons.search_off_rounded, title: 'No books found', message: 'Try changing the search or subject.');
-    }
+    final canUpload = _scope == 'personal' || (_scope == 'school' && _s.isAdmin);
+    final message = switch (_scope) {
+      'global' => 'No books in the global library yet.',
+      'school' => _s.isAdmin ? 'Upload a book PDF for your school.' : 'Books will appear here once the school admin uploads them.',
+      _ => 'Upload your own book PDF.',
+    };
     return EmptyState(
       icon: Icons.menu_book_outlined,
       title: 'No books yet',
-      message: admin ? 'Upload a book PDF from your phone.' : 'Books will appear here once the school admin uploads them.',
-      action: admin ? FilledButton(onPressed: _openUpload, child: const Text('Upload book')) : null,
+      message: message,
+      action: canUpload ? FilledButton(onPressed: _openUpload, child: const Text('Upload book')) : null,
     );
   }
 
   Widget _list() {
     if (_loading && _books.isEmpty) return const SkeletonList();
-    if (_error != null && _books.isEmpty) return ErrorState(message: _error!, onRetry: _reload);
+    if (_error != null && _books.isEmpty) return ErrorState(message: _error!, onRetry: _loadBooks);
     return RefreshIndicator(
-      onRefresh: _reload,
+      onRefresh: _loadBooks,
       child: _books.isEmpty
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -226,21 +281,35 @@ class _BooksTabState extends State<BooksTab> {
     final admin = AppScope.of(context).isAdmin;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: admin
-          ? FloatingActionButton.extended(
-              onPressed: _openUpload,
-              backgroundColor: AppColors.orange,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.upload_file_rounded),
-              label: const Text('Upload book'),
-            )
-          : null,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addBook,
+        backgroundColor: AppColors.orange,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.upload_file_rounded),
+        label: const Text('Add book'),
+      ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: [
+                      const ButtonSegment(value: 'global', label: Text('Global')),
+                      const ButtonSegment(value: 'school', label: Text('School')),
+                      ButtonSegment(value: 'personal', label: Text(admin ? 'My & Teachers' : 'My Books')),
+                    ],
+                    selected: {_scope},
+                    onSelectionChanged: (v) => _pickTab(v.first),
+                  ),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: TextField(
@@ -272,17 +341,32 @@ class _BooksTabState extends State<BooksTab> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   children: [
+                    if (_classes.isNotEmpty || _class != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: PopupMenuButton<String>(
+                          onSelected: _pickClass,
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(value: '', child: Text('All classes')),
+                            for (final c in _classes) PopupMenuItem(value: c, child: Text('Class $c')),
+                          ],
+                          child: Chip(
+                            avatar: const Icon(Icons.arrow_drop_down, size: 18),
+                            label: Text(_class == null ? 'Class' : 'Class $_class'),
+                          ),
+                        ),
+                      ),
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(label: const Text('All'), selected: _sid == null, onSelected: (_) => _pickSubject(null)),
+                      child: ChoiceChip(label: const Text('All'), selected: _subject == null, onSelected: (_) => _pickSubject(null)),
                     ),
                     for (final sub in _subjects)
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
-                          label: Text(sub.name),
-                          selected: _sid == sub.id,
-                          onSelected: (_) => _pickSubject(sub.id),
+                          label: Text(sub),
+                          selected: _subject == sub,
+                          onSelected: (_) => _pickSubject(sub),
                         ),
                       ),
                     if (admin)
@@ -323,7 +407,8 @@ class _BookCard extends StatelessWidget {
             width: 46,
             height: 56,
             decoration: BoxDecoration(color: const Color(0xFFE8EEFA), borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.navy),
+            child: Icon(book.source == 'scan' ? Icons.document_scanner_rounded : Icons.picture_as_pdf_rounded,
+                color: AppColors.navy),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -332,7 +417,8 @@ class _BookCard extends StatelessWidget {
               children: [
                 Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 4),
-                Text(book.subjectName, style: const TextStyle(color: AppColors.navyLight, fontSize: 13)),
+                Text(book.className.isEmpty ? book.subjectName : '${book.subjectName} · Class ${book.className}',
+                    style: const TextStyle(color: AppColors.navyLight, fontSize: 13)),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 12,

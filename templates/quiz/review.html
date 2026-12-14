@@ -30,7 +30,7 @@
 <h3 class="mut" style="margin:10px 0 4px">{{ g.label }}</h3>
 {% for q in g.items %}<div class="card">
 <b>{{ q.text|linebreaksbr }}</b>
-<div class="mut">{{ q.marks }} marks · pages {{ q.source_pages|default:"-" }} · {% if q.approved %}✅ manzoor{% else %}⏳ review baqi{% endif %}</div>
+<div class="mut">{{ q.marks }} marks · pages {% if q.source_pages and q.book_id %}<a href="{% url 'book_viewer' q.book_id %}?pages={{ q.source_pages }}" target="_blank">{{ q.source_pages }}</a>{% else %}{{ q.source_pages|default:"-" }}{% endif %} · {% if q.approved %}✅ manzoor{% else %}⏳ review baqi{% endif %}</div>
 {% if q.qtype == 'MCQ' %}{% for k,v in q.options %}<div class="{% if k == q.correct %}good{% endif %}">{{ k }}. {{ v }}{% if k == q.correct %} ✔{% endif %}</div>{% endfor %}
 {% elif q.answer_note %}<p class="mut"><b>Jawab / ahem nukte:</b><br>{{ q.answer_note|linebreaksbr }}</p>{% endif %}
 <p>

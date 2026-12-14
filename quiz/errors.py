@@ -11,3 +11,4 @@ AI_SETUP = ("AI chalu nahi ho saka. Server par AI ka package install nahi hai. "
 SERVER = ("Kaam poora nahi ho saka. Server mein andaruni masla aaya. "
           "Thori dair baad dobara koshish karein.")
 NOT_FOUND = "Yeh cheez nahi mili. Shayad delete ho chuki hai. List dobara khol kar dekhein."
+SCAN_NO_PAGES = ("Is scan book mein koi page nahi mila. Pehle pages scan karke book 'Finish' karein.")

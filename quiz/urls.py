@@ -2,6 +2,7 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views as v
 from . import views_api as api
+from . import library
 
 urlpatterns = [
     path("", v.dashboard, name="dashboard"),
@@ -15,6 +16,9 @@ urlpatterns = [
     path("plan/", v.plan_page, name="plan"),
     path("usage/", v.usage_page, name="usage"),
     path("ops/", v.ops_dashboard, name="ops_dashboard"),
+    path("ops/library/", library.library_list, name="library_list"),
+    path("ops/library/<int:pk>/", library.library_edit, name="library_edit"),
+    path("ops/library/<int:pk>/delete/", library.library_delete, name="library_delete"),
     path("teachers/", v.teachers, name="teachers"),
     path("teachers/<int:pk>/toggle/", v.teacher_toggle, name="teacher_toggle"),
     path("presets/", v.preset_list, name="preset_list"),
@@ -52,6 +56,14 @@ urlpatterns = [
     path("questions/<int:pk>/regenerate/", v.question_regenerate, name="question_regenerate"),
     path("books/<int:pk>/approve-all/", v.book_approve_all, name="book_approve_all"),
     path("books/<int:pk>/file/", v.book_file, name="book_file"),
+    path("books/<int:pk>/viewer/", v.book_viewer, name="book_viewer"),
+    path("books/scan/", v.scan_books, name="scan_books"),
+    path("books/scan/new/", v.scan_new, name="scan_new"),
+    path("books/<int:pk>/pages/", v.scan_pages, name="scan_pages"),
+    path("books/<int:pk>/pages/reorder/", v.scan_reorder, name="scan_reorder"),
+    path("books/<int:pk>/pages/<int:number>/", v.scan_page, name="scan_page"),
+    path("books/<int:pk>/pages/<int:number>/image/", v.book_page_image, name="book_page_image"),
+    path("books/<int:pk>/finish/", v.scan_finish, name="scan_finish"),
     path("media/logos/<path:name>", v.logo_file, name="logo_file"),
     path("books/<int:pk>/delete/", v.book_delete, name="book_delete"),
     path("questions/<int:pk>/approve/", v.question_approve, name="question_approve"),
@@ -94,6 +106,12 @@ urlpatterns = [
     path("api/teacher/books/", api.books, name="api_teacher_books"),
     path("api/teacher/books/<int:pk>/", api.book_detail, name="api_teacher_book"),
     path("api/teacher/books/<int:pk>/file/", api.book_file, name="api_teacher_book_file"),
+    path("api/teacher/books/scan/", api.scan_books, name="api_teacher_scan_books"),
+    path("api/teacher/books/<int:pk>/pages/", api.scan_pages, name="api_teacher_scan_pages"),
+    path("api/teacher/books/<int:pk>/pages/reorder/", api.scan_reorder, name="api_teacher_scan_reorder"),
+    path("api/teacher/books/<int:pk>/pages/<int:number>/", api.scan_page, name="api_teacher_scan_page"),
+    path("api/teacher/books/<int:pk>/pages/<int:number>/image/", api.scan_page_image, name="api_teacher_scan_page_image"),
+    path("api/teacher/books/<int:pk>/finish/", api.scan_finish, name="api_teacher_scan_finish"),
     path("api/teacher/books/<int:pk>/chapters/", api.chapters, name="api_teacher_chapters"),
     path("api/teacher/books/<int:pk>/chapters/detect/", api.chapters_detect, name="api_teacher_chapters_detect"),
     path("api/teacher/books/<int:pk>/chapters/replace/", api.chapters_replace, name="api_teacher_chapters_replace"),

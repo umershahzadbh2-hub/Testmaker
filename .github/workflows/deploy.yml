@@ -82,6 +82,11 @@ jobs:
           python manage.py ensure_admin
           if [ "$USE_CELERY" = 1 ]; then python manage.py requeue_jobs; fi
           echo "READY=1" >> "$GITHUB_ENV"
+      - name: Scan pages ki jaanch aur safai
+        continue-on-error: true         # gum image ya purani draft ki wajah se server rukna nahi chahiye
+        run: |
+          python manage.py check_scan_media || echo "::warning::Kuch scan pages gum hain (upar dekhein)"
+          python manage.py cleanup_scan_drafts
       - name: Server chalao
         run: bash scripts/serve.sh
       - name: Aakhri backup

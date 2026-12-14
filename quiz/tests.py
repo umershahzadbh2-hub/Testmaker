@@ -1101,7 +1101,7 @@ class SchoolSetupTests(SchoolBase):
         self.as_user("teach_a")
         r = self.client.get(reverse("book_list"))
         self.assertContains(r, "Bio")                      # shared library
-        self.assertNotContains(r, "Nayi kitab upload karein")
+        self.assertContains(r, "Meri Books")               # teacher ka apna upload (Book Library Step 4)
 
     def test_teacher_form_validation(self):
         r = self.client.post(reverse("teachers"), {"username": "teach_a", "password": "Tmp-pass-9271"})
@@ -1154,7 +1154,6 @@ class TeacherRulesTests(SchoolBase):
 
     def test_teacher_cannot_do_admin_things(self):
         self.assertEqual(self.client.get(reverse("teachers")).status_code, 403)
-        self.assertEqual(self.client.post(reverse("book_list"), {"title": "x", "subject": self.sub.pk}).status_code, 403)
         self.assertEqual(self.client.post(reverse("book_delete", args=[self.book.pk])).status_code, 403)
         self.assertEqual(self.client.post(reverse("subject_delete", args=[self.sub.pk])).status_code, 403)
         for name, args in (("chapter_add", [self.book.pk]), ("chapters_detect", [self.book.pk]),

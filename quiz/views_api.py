@@ -44,7 +44,7 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Sum
+from django.db.models import Count, F, Sum, Q
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -53,11 +53,11 @@ from django.utils.text import slugify
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.csrf import csrf_exempt
 
-from . import errors, access, aiusage, billing, lastsettings, presets, qbank, qbank_io, quick, services, teacher_push
+from . import errors, access, aiusage, billing, lastsettings, presets, qbank, qbank_io, quick, scans, services, teacher_push, library
 from . import views as web            # _jobs_left aur LIST_PER_PAGE web ke saath ek hi rahein
 from .forms import (QuickPaperForm, BookForm, GenerateForm, PaperBuildForm, PaperEditForm, PaperForm, ProfileForm, QuestionForm,
                     ReviewEditForm, SubjectForm, TeacherForm)
-from .models import Book, Chapter, GenerationJob, Profile, Question, TeacherPushToken
+from .models import Book, BookPage, Chapter, GenerationJob, Profile, Question, TeacherPushToken
 
 log = logging.getLogger(__name__)
 
@@ -190,10 +190,7 @@ def teacher_api(*methods, admin=False):
 
 # ---------------------------------------------------------------- rate limit (Phase T15)
 MSG_RATE = "Bohat zyada koshishen ho gayin. Thori dair baad dobara koshish karein."
-_DEFAULT_LIMITS = {                 # scope: (kitni dafa, kitne second mein)
-    "login_ip": (60, 600), "register": (20, 3600), "upload": (20, 3600),
-    "generate": (30, 3600), "regenerate": (60, 3600), "password": (10, 3600), "qimport": (30, 3600),
-}
+from .throttle import DEFAULT_LIMITS as _DEFAULT_LIMITS      # web ke saath ek hi hadden (quiz/throttle.py)
 
 
 def _throttle(request, scope, who=None):
@@ -395,6 +392,19 @@ def _need_admin(request, message=MSG_ADMIN_ONLY):
         raise PermissionDenied(message)
 
 
+def _managed_book(request, pk):
+    """Nazar na aaye to 404; nazar aaye magar badalne ki ijazat na ho to 403."""
+    book = _obj(access.books_for(request.user), pk, "Book nahi mili.")
+    access.require_manage_book(request.user, book)
+    return book
+
+
+def _book_counts(user):
+    """Sawal sirf apne school ke ginte hain (global book par har school ke alag)."""
+    mine = Q(questions__owner__profile__school=access.school_of(user))
+    return {"nq": Count("questions", filter=mine, distinct=True), "nc": Count("chapters", distinct=True)}
+
+
 def _iso(dt):
     return dt.isoformat() if dt else None
 
@@ -406,10 +416,15 @@ def subject_json(s):
     return d
 
 
-def book_json(b):
-    """b par nq (sawal) aur nc (chapters) annotate ho to unhein bhi dete hain."""
-    d = {"id": b.pk, "title": b.title, "subject": {"id": b.subject_id, "name": b.subject.name},
+def book_json(b, user):
+    """b par nq (sawal) aur nc (chapters) annotate ho to unhein bhi dete hain.
+    can_edit / can_delete wohi rule hai jo web par (access.can_manage_book)."""
+    manage = access.can_manage_book(user, b)
+    d = {"id": b.pk, "title": b.title, "subject": {"id": b.subject_id or 0, "name": b.display_subject},
          "page_count": b.page_count, "uploaded": _iso(b.uploaded),
+         "scope": b.scope, "source": b.source, "status": b.status,
+         "class_name": b.class_name, "board": b.board,
+         "can_edit": manage, "can_delete": manage,
          "file_url": reverse("api_teacher_book_file", args=[b.pk])}
     if hasattr(b, "nq"):
         d["n_questions"] = b.nq
@@ -481,7 +496,7 @@ def subject_detail(request, pk):
 def books(request):
     u = request.user
     if request.method == "POST":
-        _need_admin(request, "Book sirf school admin upload kar sakta hai.")
+        # Web jaisa: admin ki upload 'School' book, teacher ki 'Meri' book. Global sirf web se.
         _throttle(request, "upload", u.pk)
         form = BookForm(request.POST, request.FILES, user=u)
         if not form.is_valid():
@@ -490,40 +505,60 @@ def books(request):
         if limit_msg:
             raise ApiError(limit_msg, 403, code="plan_limit")
         b = form.save(commit=False)
-        b.owner = u
+        b.owner, b.scope = u, scans.default_scope(u)
         b.page_count = form.page_count
         b.save()
-        b = access.books_for(u).select_related("subject").annotate(
-            nq=Count("questions", distinct=True), nc=Count("chapters", distinct=True)).get(pk=b.pk)
-        return _ok(201, book=book_json(b))
+        b = access.books_for(u).select_related("subject", "owner").annotate(
+            **_book_counts(u)).get(pk=b.pk)
+        return _ok(201, book=book_json(b, u))
 
-    qs = access.books_for(u).select_related("subject").annotate(
-        nq=Count("questions", distinct=True), nc=Count("chapters", distinct=True)).order_by("-uploaded", "-id")
+    visible = access.books_for(u).exclude(status=Book.DRAFT, scope__in=[Book.SCHOOL, Book.PERSONAL])  # adhoori scan draft yahan nahi
+    tab_counts = {s: visible.filter(scope=s).count() for s, _ in Book.SCOPES}
+    scope = (request.GET.get("scope") or "").strip()          # khali = sab (purani app)
+    if scope:
+        if scope not in tab_counts:
+            raise ApiError("Scope galat hai.", 400)
+        visible = visible.filter(scope=scope)
+    filters = {
+        "classes": sorted(set(visible.exclude(class_name="").values_list("class_name", flat=True)), key=str.lower),
+        "subjects": sorted({a or b for a, b in visible.values_list("subject__name", "subject_name") if a or b},
+                           key=str.lower),
+    }
+
+    qs = visible.select_related("subject", "owner").annotate(**_book_counts(u)).order_by("-uploaded", "-id")
     sid = (request.GET.get("subject") or "").strip()
     if sid:
         if not sid.isdigit():
             raise ApiError("Subject galat hai.", 400)
         qs = qs.filter(subject_id=int(sid))
+    name = (request.GET.get("subject_name") or "").strip()    # global book ka subject sirf naam se hota hai
+    if name:
+        qs = qs.filter(Q(subject__name__iexact=name) | Q(subject__isnull=True, subject_name__iexact=name))
+    cls = (request.GET.get("class") or "").strip()
+    if cls:
+        qs = qs.filter(class_name=cls)
     term = (request.GET.get("q") or "").strip()
     if term:
         qs = qs.filter(title__icontains=term)
     page = Paginator(qs, web.LIST_PER_PAGE).get_page(request.GET.get("page"))
-    return _ok(books=[book_json(b) for b in page.object_list], page=page.number,
-               pages=page.paginator.num_pages, total=page.paginator.count, per_page=web.LIST_PER_PAGE)
+    return _ok(books=[book_json(b, u) for b in page.object_list], page=page.number,
+               pages=page.paginator.num_pages, total=page.paginator.count, per_page=web.LIST_PER_PAGE,
+               filters=filters, tab_counts=tab_counts)
 
 
 @teacher_api("GET", "DELETE")
 def book_detail(request, pk):
     u = request.user
     if request.method == "DELETE":
-        _need_admin(request)
-        book = _obj(access.books_for(u), pk, "Book nahi mili.")
-        book.file.delete(save=False)
+        book = _managed_book(request, pk)
+        if book.scope == Book.GLOBAL and library.is_busy(book):
+            raise ApiError(library.MSG_BUSY, 409, code="active_jobs")
+        scans.delete_book_files(book)  # PDF aur scan pages ki images
         book.delete()                  # is book ke sawal bank mein rehte hain (web jaisa)
         return _ok(message="Book hata di gayi.")
     book = _obj(access.books_for(u).select_related("subject").annotate(
-        nq=Count("questions", distinct=True), nc=Count("chapters", distinct=True)), pk, "Book nahi mili.")
-    d = book_json(book)
+        **_book_counts(u)), pk, "Book nahi mili.")
+    d = book_json(book, u)
     d["n_approved"] = access.questions_for(u).filter(book=book, approved=True).count()
     d["n_pending"] = access.editable_questions(u).filter(book=book, approved=False).count()
     d["jobs"] = [job_brief(services_refresh(j)) for j in access.jobs_for(u).filter(book=book).select_related("book")[:5]]
@@ -597,6 +632,70 @@ def book_file(request, pk):
     return resp
 
 
+# ================================================================ Book Library Step 5: scan pages
+# Asli kaam quiz/scans.py mein (web ke saath ek hi). Yahan sirf token, rate limit aur JSON lifafa.
+def _scan_reply(result):
+    payload, status = result
+    return _ok(status, **payload)
+
+
+def _scan_call(fn, *args):
+    try:
+        return _scan_reply(fn(*args))
+    except scans.ScanError as e:
+        raise ApiError(e.message, e.status, code=e.code, **e.extra)
+
+
+def _scan_url(pk):
+    return lambda number: reverse("api_teacher_scan_page_image", args=[pk, number])
+
+
+@teacher_api("GET", "POST")
+def scan_books(request):
+    """GET: meri adhoori scan books. POST: nayi draft scan book (title, subject ya subject_name, class_name, board, scope)."""
+    if request.method == "POST":
+        _throttle(request, "scan_book", request.user.pk)
+        return _scan_call(scans.create_from_data, request.user, _data(request))
+    return _scan_call(scans.drafts_payload, request.user)
+
+
+@teacher_api("GET", "POST")
+def scan_pages(request, pk):
+    """GET: pages ki list. POST: ek page upload (multipart: image, optional number)."""
+    if request.method == "POST":
+        _throttle(request, "scan_page", request.user.pk)
+        return _scan_call(scans.upload_page, request.user, pk, request.FILES, request.POST, _scan_url(pk))
+    return _scan_call(scans.pages_payload, request.user, pk, _scan_url(pk))
+
+
+@teacher_api("POST", "DELETE")
+def scan_page(request, pk, number):
+    """POST: page badlo (multipart: image). DELETE: page hatao (baqi pages ke number 1..N rehte hain)."""
+    if request.method == "DELETE":
+        return _scan_call(scans.delete_from_request, request.user, pk, number)
+    _throttle(request, "scan_page", request.user.pk)
+    return _scan_call(scans.replace_from_request, request.user, pk, number, request.FILES, _scan_url(pk))
+
+
+@teacher_api("POST")
+def scan_reorder(request, pk):
+    """Body JSON: {"order": [3, 1, 2]} (maujooda page numbers ki nayi tarteeb)."""
+    return _scan_call(scans.reorder_from_data, request.user, pk, _data(request).get("order"), _scan_url(pk))
+
+
+@teacher_api("POST")
+def scan_finish(request, pk):
+    return _scan_call(scans.finish_from_request, request.user, pk)
+
+
+@teacher_api("GET")
+def scan_page_image(request, pk, number):
+    try:
+        return scans.serve_image(request, request.user, pk, number)
+    except scans.ScanError as e:
+        raise ApiError(e.message, e.status, code=e.code)
+
+
 # ================================================================ Phase T5: chapters
 MAX_CHAPTERS = 300
 
@@ -630,7 +729,7 @@ def _read_chapter(request, book, exclude_pk=None):
 def chapters(request, pk):
     book = _book_for(request, pk)
     if request.method == "POST":
-        _need_admin(request, "Chapters sirf school admin badal sakta hai.")
+        access.require_manage_book(request.user, book)
         title, start, end = _read_chapter(request, book)
         Chapter.objects.create(book=book, title=title, start_page=start, end_page=end)
         web._renumber_chapters(book)
@@ -640,8 +739,7 @@ def chapters(request, pk):
 
 @teacher_api("PUT", "DELETE")
 def chapter_detail(request, pk, cid):
-    _need_admin(request, "Chapters sirf school admin badal sakta hai.")
-    book = _book_for(request, pk)
+    book = _managed_book(request, pk)
     ch = _obj(book.chapters, cid, "Chapter nahi mila.")
     if request.method == "DELETE":
         ch.delete()
@@ -656,15 +754,14 @@ def chapter_detail(request, pk, cid):
 @teacher_api("POST")
 def chapters_detect(request, pk):
     """Auto-detect: sirf PREVIEW (kuch save nahi hota). Save ke liye chapters/replace/ bulayein."""
-    _need_admin(request, "Chapters sirf school admin badal sakta hai.")
-    book = _book_for(request, pk)
+    book = _managed_book(request, pk)
     data = _data(request)
     try:
         first = int(data.get("first_page", 1) or 1)
     except (TypeError, ValueError):
         first = 1
     first = min(max(first, 1), max(book.page_count, 1))
-    found, source = services.detect_chapters(book, first)
+    found, source = services.detect_chapters(book, first, request.user)
     if not found:
         return _ok(chapters=[], source="", first_page=first,
                    message="Chapters khud nahi mile. 'Chapter add karein' se khud likh lein.")
@@ -710,8 +807,7 @@ def _clean_chapter_list(raw, page_count):
 def chapters_replace(request, pk):
     """Preview (ya khud theek ki hui) list se kitab ke SAB chapters badal do (web ke detect jaisa:
     purane chapters hat jate hain; un se jude sawal ka chapter khali ho jata hai, sawal rehte hain)."""
-    _need_admin(request, "Chapters sirf school admin badal sakta hai.")
-    book = _book_for(request, pk)
+    book = _managed_book(request, pk)
     items = _clean_chapter_list(_data(request).get("chapters"), book.page_count)
     with transaction.atomic():
         book.chapters.all().delete()
@@ -794,6 +890,9 @@ def _job_qs(user):
 def book_generate(request, pk):
     """Kitab se sawal banao: GenerateForm ke wahi rules, roz ki had, phir job ban kar foran shuru."""
     book = _book_for(request, pk)
+    block = scans.generate_block_reason(book)
+    if block:
+        raise ApiError(block, 409, code="book_not_ready")
     _throttle(request, "generate", request.user.pk)
     data = dict(_data(request))
     for key, default in (("language", "same"), ("difficulty", "mixed"), ("scope", "whole")):
@@ -833,7 +932,7 @@ def quick_paper(request):
     u = request.user
     if request.method == "GET":
         form = QuickPaperForm(user=u)
-        books = [{"id": b.pk, "title": b.title, "subject": b.subject.name, "pages": b.page_count}
+        books = [{"id": b.pk, "title": b.title, "subject": b.display_subject, "pages": b.page_count}
                  for b in form.fields["book"].queryset]
         return _ok(books=books, presets=list(quick.PRESETS), min_marks=quick.MIN_MARKS, max_marks=quick.MAX_MARKS,
                    defaults={k: form.initial[k] for k in ("total_marks", "language", "difficulty")},
@@ -1488,7 +1587,7 @@ def job_paper(request, pk):
         raise _paper_error(form)
     with transaction.atomic():
         paper = form.save(commit=False)
-        paper.owner, paper.subject, paper.source_job = request.user, job.book.subject, job
+        paper.owner, paper.subject, paper.source_job = request.user, job.book.subject_for(request.user), job
         paper.save()
         paper.questions.set(approved)
         paper.save_order()
@@ -1942,11 +2041,16 @@ def delete_account_api(request):
     if scope.filter(status__in=[GenerationJob.QUEUED, GenerationJob.RUNNING]).exists():
         raise ApiError(MSG_ACTIVE_JOBS, 409, code="active_jobs")
 
+    if only_admin and Book.objects.filter(scope=Book.GLOBAL, owner__profile__school=school).exists():
+        raise ApiError("Aap ke account se Global Library ki kitabein judi hain, account delete karne se woh sab "
+                       "schools se mit jayengi. Pehle unhein Global Library se hatayein.", 409, code="global_books")
+
     files = []
     with transaction.atomic():
         if only_admin:
             ids = list(get_user_model().objects.filter(profile__school=school).values_list("pk", flat=True))
             files = [b.file.name for b in Book.objects.filter(owner_id__in=ids) if b.file]
+            files += [pg.image.name for pg in BookPage.objects.filter(book__owner_id__in=ids) if pg.image]   # scan pages
             if school.logo:
                 files.append(school.logo.name)
             for prof in Profile.objects.filter(user_id__in=ids).exclude(logo=""):

@@ -114,6 +114,17 @@ MAX_IMPORT_MB = float(os.environ.get("MAX_IMPORT_MB", "5"))                # que
 MAX_JOBS_PER_DAY = int(os.environ.get("MAX_JOBS_PER_DAY", "20"))            # har user roz kitne generation jobs (0 = bila had)
 DATA_UPLOAD_MAX_MEMORY_SIZE = int((MAX_UPLOAD_PDF_MB + 10) * 1024 * 1024)
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+# Scan books (Book Library Step 5): har page server par WebP banta hai
+SCAN_MAX_PAGE_MB = float(os.environ.get("SCAN_MAX_PAGE_MB", "10"))          # ek page ki upload ki had
+SCAN_MAX_PAGES = int(os.environ.get("SCAN_MAX_PAGES", "400"))               # ek book mein zyada se zyada pages
+SCAN_MAX_SIDE = int(os.environ.get("SCAN_MAX_SIDE", "2000"))                # lambi side (pixels)
+SCAN_WEBP_QUALITY = int(os.environ.get("SCAN_WEBP_QUALITY", "75"))
+# Step 7: AI ko bhejne se pehle scan pages ki jaanch aur request ka size
+SCAN_BLUR_MIN = float(os.environ.get("SCAN_BLUR_MIN", "300"))                # is se kam saaf page dhundla (0 = jaanch band)
+SCAN_AI_MAX_MB = float(os.environ.get("SCAN_AI_MAX_MB", "6"))                # ek AI request mein pages ki images ka kul size
+# Step 10: adhoori scan draft kitni der baad hategi (din; aakhri page ke baad se), aur bina rishte ki image files kab (ghante)
+SCAN_DRAFT_DAYS = int(os.environ.get("SCAN_DRAFT_DAYS", "14"))
+SCAN_ORPHAN_HOURS = int(os.environ.get("SCAN_ORPHAN_HOURS", "24"))
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 PDF_URDU_FONT = os.environ.get("PDF_URDU_FONT", "")

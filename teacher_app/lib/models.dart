@@ -43,7 +43,17 @@ class Book {
     this.nApproved = 0,
     this.nPending = 0,
     this.jobs = const [],
+    this.scope = 'school',
+    this.source = 'pdf',
+    this.className = '',
+    this.canEdit,
+    this.canDelete,
   });
+  final String scope; // global | school | personal
+  final String source; // pdf | scan
+  final String className;
+  final bool? canEdit; // null = purana server
+  final bool? canDelete;
   final int id;
   final String title;
   final int subjectId;
@@ -73,6 +83,11 @@ class Book {
       nApproved: asInt(j['n_approved']),
       nPending: asInt(j['n_pending']),
       jobs: jobs,
+      scope: (j['scope'] as String?) ?? 'school',
+      source: (j['source'] as String?) ?? 'pdf',
+      className: (j['class_name'] as String?) ?? '',
+      canEdit: j['can_edit'] as bool?,
+      canDelete: j['can_delete'] as bool?,
     );
   }
 }

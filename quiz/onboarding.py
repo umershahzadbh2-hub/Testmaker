@@ -26,7 +26,7 @@ def steps(user):
     raw = [
         ("subject", "Subject banayein", "Jaise English, Urdu, Science." + admin_note,
          reverse("subjects"), "Subject banayein", n_subjects > 0, False),
-        ("book", "Kitab ka PDF upload karein", "Kitab kis subject ki hai, wo chunein, phir PDF dein." + admin_note,
+        ("book", "Kitab ka PDF upload karein", "Kitab kis subject ki hai, wo chunein, phir PDF dein.",
          reverse("book_list"), "Kitab upload karein", n_books > 0, n_subjects == 0),
         ("chapters", "Chapters theek karein", "Auto-detect dabayein, phir dekh lein ke pages sahi hain." + admin_note,
          chapters_url, "Chapters kholein", n_chapters > 0, n_books == 0),

@@ -71,7 +71,8 @@ def teachers_count(school):
 
 
 def books_count(school):
-    return Book.objects.filter(owner__profile__school=school).count()
+    # global library ki books kisi school ki had mein nahi ginti jatin
+    return Book.objects.filter(owner__profile__school=school).exclude(scope=Book.GLOBAL).count()
 
 
 def check_generate(school, requested):

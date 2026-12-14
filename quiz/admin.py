@@ -8,9 +8,9 @@ from django.utils import timezone
 
 from . import secrets_box
 
-from .models import Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob, School, Plan, Subscription, AIUsage
+from .models import Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob, School, Plan, Subscription, AIUsage, BookPage
 
-for m in (Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob):
+for m in (Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob, BookPage):
     admin.site.register(m)
 
 

@@ -1,9 +1,26 @@
 {% extends "base.html" %}{% block content %}
 <h1>📚 Kitabein</h1>
-{% if is_school_admin %}<div class="card" id="upload"><h2>Nayi kitab upload karein</h2>
-<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button class="btn">Upload</button></form></div>
-{% else %}<p class="mut">Yeh school ki shared library hai. Nayi kitab sirf school admin upload kar sakta hai.</p>{% endif %}
+<div class="card" id="upload"><h2>Nayi kitab upload karein</h2>
+<p class="help">{% if is_school_admin %}Yeh kitab poore school ko nazar aayegi.{% else %}Yeh kitab "Meri Books" mein rahegi: sirf aap aur aap ke school admin ko nazar aayegi.{% endif %}
+Sirf woh kitabein daalein jo share karne ka aap ko haq hai.</p>
+{% if has_subjects %}<details{% if form.is_bound %} open{% endif %}><summary class="btn">⬆ PDF upload</summary>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button class="btn">Upload</button></form></details>
+<p style="margin-top:8px"><a class="btn" href="{% url 'scan_new' %}">📷 Scan se upload</a></p>
+{% else %}<p><a class="btn" href="{% url 'subjects' %}">Pehle ek subject banayein</a></p>{% endif %}</div>
+
+{% if drafts %}<div class="card"><b>📷 Meri adhoori scan books</b>{% for d in drafts %}
+<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd)"><span>{{ d.title }} <span class="mut">· {{ d.page_count }} pages</span></span><a class="btn sec" href="{% url 'scan_new' %}?book={{ d.pk }}">Jaari rakhein</a></div>{% endfor %}</div>{% endif %}
+<p style="display:flex;flex-wrap:wrap;gap:8px">{% for key,label in tabs %}<a class="btn{% if key != tab %} sec{% endif %}" href="?tab={{ key }}">{{ label }}</a>{% endfor %}</p>
+
+<form method="get" class="card"><input type="hidden" name="tab" value="{{ tab }}"><div class="grid">
+<div><label>Naam</label><input name="q" value="{{ q }}" placeholder="Kitab ka naam"></div>
+<div><label>Class</label><select name="class"><option value="">Sab</option>{% for c in classes %}<option value="{{ c }}"{% if c == cls %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+<div><label>Subject</label><select name="subject"><option value="">Sab</option>{% for s in subjects %}<option value="{{ s }}"{% if s == subject %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+</div><p><button class="btn">Search</button>{% if filtered %} <a class="btn sec" href="?tab={{ tab }}">Filter saaf karein</a>{% endif %}</p></form>
+
 {% for b in items %}<div class="card"><a href="{% url 'book_detail' b.pk %}"><b>{{ b.title }}</b></a>
-<div class="mut">{{ b.subject }} · {{ b.page_count }} pages · {{ b.nq }} questions</div></div>
-{% empty %}{% if is_school_admin %}{% include "quiz/_empty.html" with icon="📚" title="Pehli kitab upload karein" text="Kitab ka PDF dein, phir AI us se sawal banayega." url="#upload" label="⬆ Kitab upload karein" %}{% else %}{% include "quiz/_empty.html" with icon="📚" title="Abhi koi kitab nahi" text="School admin se kitab upload karwayein, phir yahan nazar aayegi." %}{% endif %}{% endfor %}
+<div class="mut">{% if b.class_name %}Class {{ b.class_name }} · {% endif %}{{ b.display_subject }}{% if b.board %} · {{ b.board }}{% endif %} · {{ b.page_count }} pages · {{ b.nq }} questions{% if tab == "mine" and is_school_admin %} · {{ b.owner.first_name|default:b.owner.username }}{% endif %}</div></div>
+{% empty %}{% if filtered %}<div class="card mut">Is filter mein koi kitab nahi.</div>
+{% elif tab == "global" %}{% include "quiz/_empty.html" with icon="🌐" title="Global Library abhi khali hai" text="Yahan platform admin ki share ki hui kitabein aayengi." %}
+{% else %}{% include "quiz/_empty.html" with icon="📚" title="Pehli kitab upload karein" text="Kitab ka PDF dein, phir AI us se sawal banayega." url="#upload" label="⬆ Kitab upload karein" %}{% endif %}{% endfor %}
 {% include "quiz/_pager.html" %}{% endblock %}

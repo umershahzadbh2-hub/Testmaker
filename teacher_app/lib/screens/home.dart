@@ -170,12 +170,11 @@ class _HomeTabState extends State<HomeTab> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (s.isAdmin)
-                    ActionChip(
-                      avatar: const Icon(Icons.upload_file_rounded, size: 18),
-                      label: Text(tr('Upload book')),
-                      onPressed: _upload,
-                    ),
+                  ActionChip(
+                    avatar: const Icon(Icons.upload_file_rounded, size: 18),
+                    label: Text(tr('Upload book')),
+                    onPressed: _upload,
+                  ),
                   ActionChip(
                     avatar: const Icon(Icons.quiz_rounded, size: 18),
                     label: Text(tr('Questions')),
