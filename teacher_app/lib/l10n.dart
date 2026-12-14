@@ -54,14 +54,14 @@ const Map<String, String> _en = {
       'Your school admin gave you a temporary password. Please change it now.',
   // home
   'Shortcuts': 'Shortcuts',
-  'Chal rahe jobs': 'Running jobs',
+  'Chal rahe jobs': 'Running requests',
   'Haali papers': 'Recent papers',
   'Approved sawal': 'Approved questions',
   'Review baqi': 'Pending review',
-  'Aaj ki jobs baqi': 'Jobs left today',
+  'Aaj ki jobs baqi': 'Requests left today',
   'Kitab upload': 'Upload book',
   'Books dekhein': 'View books',
-  'Abhi koi job nahi chal rahi.': 'No job is running right now.',
+  'Abhi koi job nahi chal rahi.': 'No request is running right now.',
   // login
   'Apne school account se login karein': 'Log in with your school account',
   'Login': 'Login',

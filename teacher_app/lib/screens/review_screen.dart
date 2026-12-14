@@ -601,14 +601,34 @@ class _ReviewScreenState extends State<ReviewScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppCard(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _stat('$_nPending', 'Pending review', AppColors.orange),
-              _stat('$_nApproved', 'Approved', AppColors.ok),
-              _stat(marks, 'Approved marks', off ? AppColors.orange : AppColors.navy),
+              Text('$_nApproved of ${_nApproved + _nPending} questions approved',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: (_nApproved + _nPending) == 0 ? 0 : _nApproved / (_nApproved + _nPending),
+                minHeight: 10,
+                borderRadius: BorderRadius.circular(8),
+                color: AppColors.ok,
+                backgroundColor: AppColors.line,
+              ),
+              const SizedBox(height: 8),
+              Text('Approved marks: $marks${_target == null ? '' : ' (target)'}',
+                  style: TextStyle(fontSize: 13, color: off ? AppColors.orange : AppColors.muted)),
             ],
           ),
         ),
+        if (widget.jobId != null && _nPending == 0 && _nApproved > 0) ...[
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _makePaper,
+            icon: const Icon(Icons.description_rounded),
+            label: const Text('Make paper', style: TextStyle(fontSize: 18)),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          ),
+        ],
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -646,15 +666,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ],
     );
   }
-
-  Widget _stat(String value, String label, Color color) => Expanded(
-        child: Column(
-          children: [
-            Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: color)),
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-          ],
-        ),
-      );
 
   Widget _empty() {
     if (_status == 'pending') {

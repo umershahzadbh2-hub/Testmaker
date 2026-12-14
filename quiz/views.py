@@ -5,6 +5,7 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.db import transaction
+from django.utils.html import format_html
 from django.db.models import Count, Sum, Case, When, IntegerField, F
 from django.core.paginator import Paginator
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -20,8 +21,8 @@ from django.conf import settings
 from . import paper_templates
 from .forms import PaperTemplateForm, SubjectForm, QuestionForm, PaperForm, BookForm, ProfileForm, GenerateForm, ReviewEditForm, PaperBuildForm, PaperEditForm
 from .models import Question, Paper, Attempt, Answer, Profile, Chapter, GenerationJob
-from .forms import TeacherForm
-from . import access, aiusage, billing, dashboard as ops, qbank, qbank_io, services
+from .forms import TeacherForm, QuickPaperForm, SchoolPresetForm
+from . import access, aiusage, billing, dashboard as ops, helpfaq, onboarding, presets, qbank, qbank_io, quick, services
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ def dashboard(request):
         "n_pending": qs.filter(approved=False).count(),
         "n_p": access.papers_for(u).count(),
         "recent": access.papers_for(u).select_related("subject")[:5],
+        "wizard": onboarding.summary(u),
     }
     if settings.ONLINE_TESTS_ENABLED:
         ctx["n_a"] = Attempt.objects.filter(paper__in=access.papers_for(u), finished=True).count()
@@ -197,7 +199,7 @@ def question_edit(request, pk=None):
         if not q.pk:
             q.owner = request.user
         q.save()
-        messages.success(request, "Question save ho gaya.")
+        messages.success(request, "Sawal save ho gaya.")
         return redirect("question_add" if "save_add" in request.POST else "question_list")
     return render(request, "quiz/question_form.html", {"form": form, "obj": obj})
 
@@ -239,7 +241,7 @@ def paper_create(request):
         paper.questions.set(chosen)
         paper.save_order()
         if not chosen:
-            messages.warning(request, "Paper me abhi koi question nahi hai.")
+            messages.warning(request, "Paper mein abhi koi sawal nahi hai.")
         return redirect("paper_detail", pk=paper.pk)
     return render(request, "quiz/paper_form.html", {"form": form})
 
@@ -391,7 +393,7 @@ def book_list(request):
         b = form.save(commit=False); b.owner = request.user
         b.page_count = form.page_count
         b.save()
-        messages.success(request, f"Book upload ho gayi ({b.page_count} pages).")
+        messages.success(request, f"Kitab upload ho gayi ({b.page_count} pages).")
         return redirect("book_detail", pk=b.pk)
     items = access.books_for(request.user).annotate(nq=Count("questions")).order_by("-uploaded", "-id")
     page = Paginator(items, LIST_PER_PAGE).get_page(request.GET.get("page"))
@@ -418,6 +420,7 @@ def _book_ctx(book, form, user=None):
         "chapter_data": [{"id": c.pk, "start": c.start_page, "end": c.end_page} for c in chapters],
         "selected_ids": {str(i) for i in (form.data.getlist("chapters") if form.is_bound else [])},
         "n_chapters": len(chapters),
+        "presets": presets.all_presets(access.school_of(user) if user else None),
         "jobs": book.jobs.all()[:5],
         "pending": (access.editable_questions(user).filter(book=book) if user else book.questions.all()).filter(approved=False).count(),
         "total": (access.questions_for(user).filter(book=book) if user else book.questions.all()).filter(approved=True).count()}
@@ -426,7 +429,55 @@ def _book_ctx(book, form, user=None):
 @login_required
 def book_detail(request, pk):
     book = get_object_or_404(access.books_for(request.user), pk=pk)
-    return render(request, "quiz/book_detail.html", _book_ctx(book, GenerateForm(book=book), request.user))
+    return render(request, "quiz/book_detail.html", _book_ctx(book, GenerateForm(book=book, user=request.user), request.user))
+
+
+@login_required
+def quick_paper(request):
+    """Quick Paper: kitab aur kul marks chunein, AI sawal banata hai. Review ek dafa, phir ek click mein paper."""
+    user = request.user
+    if not access.books_for(user).exists():
+        messages.info(request, "Pehle ek kitab upload honi chahiye (school admin upload karta hai).")
+        return redirect("book_list")
+    form = QuickPaperForm(request.POST or None, user=user)
+    if request.method == "GET" and request.GET.get("book", "").isdigit():
+        form.initial["book"] = int(request.GET["book"])
+    if request.method == "POST":
+        if _jobs_left(user) == 0:
+            messages.error(request, f"Aaj ki had poori ho gayi: ek din mein {billing.jobs_per_day(access.school_of(user))} sawal banane ki requests ho sakti hain. Kal dobara koshish karein.")
+        elif form.is_valid():
+            key_msg = services.key_problem(access.school_of(user), user)
+            quota_msg = None if key_msg else billing.check_generate(access.school_of(user), form.params.get("total_questions", 0))
+            if key_msg:
+                messages.error(request, key_msg)
+            elif quota_msg:
+                messages.error(request, format_html('{} <a href="{}">Plan dekhein</a>', quota_msg, reverse("plan")))
+            else:
+                job = GenerationJob.objects.create(owner=user, book=form.cleaned_data["book"], params=form.params,
+                                                   status=GenerationJob.QUEUED)
+                services.start_job(job.pk)
+                return redirect("job_detail", pk=job.pk)
+    return render(request, "quiz/quick_paper.html", {
+        "form": form, "presets": quick.PRESETS, "min_marks": quick.MIN_MARKS, "max_marks": quick.MAX_MARKS,
+        "jobs_left": _jobs_left(user)})
+
+
+@login_required
+@require_POST
+def quick_finish(request, job_pk):
+    """Quick job ka review ho chuka: baqi pending sawal approve karo aur default settings se paper bana do."""
+    job = get_object_or_404(access.jobs_for(request.user), pk=job_pk)
+    if not (job.params or {}).get("quick"):
+        raise Http404("Yeh Quick Paper ki request nahi hai.")
+    paper, created = quick.finish(job, request.user)
+    if paper is None:
+        messages.warning(request, "Abhi koi sawal nahi bana. Pehle sawal banne dein ya dobara koshish karein.")
+        return redirect("job_detail", pk=job.pk)
+    if not created:
+        messages.info(request, "Is request ka paper pehle se bana hua hai.")
+        return redirect("paper_edit", pk=paper.pk)
+    messages.success(request, f"Paper ban gaya ({paper.questions.count()} sawal). Title, class aur date neeche theek kar lein, phir Print dabayein.")
+    return redirect("paper_edit", pk=paper.pk)
 
 
 @login_required
@@ -436,13 +487,14 @@ def book_generate(request, pk):
     book = get_object_or_404(access.books_for(request.user), pk=pk)
     form = GenerateForm(request.POST, book=book)
     if _jobs_left(request.user) == 0:
-        messages.error(request, f"Aaj ki had poori ho gayi: ek din mein {billing.jobs_per_day(access.school_of(request.user))} generation requests ho sakti hain. Kal dobara koshish karein.")
+        messages.error(request, f"Aaj ki had poori ho gayi: ek din mein {billing.jobs_per_day(access.school_of(request.user))} sawal banane ki requests ho sakti hain. Kal dobara koshish karein.")
         return render(request, "quiz/book_detail.html", _book_ctx(book, form, request.user))
     if not form.is_valid():
         return render(request, "quiz/book_detail.html", _book_ctx(book, form, request.user))
-    quota_msg = billing.check_generate(access.school_of(request.user), form.params.get("total_questions", 0))
-    if quota_msg:
-        messages.error(request, quota_msg)
+    key_msg = services.key_problem(access.school_of(request.user), request.user)
+    quota_msg = None if key_msg else billing.check_generate(access.school_of(request.user), form.params.get("total_questions", 0))
+    if key_msg or quota_msg:
+        messages.error(request, key_msg or format_html('{} <a href="{}">Plan dekhein</a>', quota_msg, reverse("plan")))
         return render(request, "quiz/book_detail.html", _book_ctx(book, form, request.user))
     job = GenerationJob.objects.create(owner=request.user, book=book, params=form.params, status=GenerationJob.QUEUED)
     return redirect("job_detail", pk=job.pk)
@@ -489,7 +541,7 @@ def job_cancel(request, pk):
             status=GenerationJob.CANCELLED, finished=timezone.now(), message="Kaam shuru hone se pehle cancel kiya.")
     elif job.status == GenerationJob.RUNNING:
         GenerationJob.objects.filter(pk=job.pk).update(
-            cancel_requested=True, message="Cancel ho raha hai, ek lamha...")
+            cancel_requested=True, message="Radd ho raha hai, ek lamha...")
     return redirect("job_detail", pk=job.pk)
 
 
@@ -560,15 +612,15 @@ def review_bulk(request, job_pk=None, book_pk=None):
         request, reverse("job_review", args=[job.pk]) if job else reverse("book_review", args=[book.pk]))
     pending = base.filter(approved=False)
     if action == "approve_all":
-        messages.success(request, f"{pending.update(approved=True)} sawal approve ho gaye.")
+        messages.success(request, f"{pending.update(approved=True)} sawal manzoor ho gaye.")
     elif action == "approve_chapter":
         cid = request.POST.get("chapter", "")
         part = pending.filter(chapter__isnull=True) if cid == "none" else pending.filter(chapter_id=cid) if cid.isdigit() else pending.none()
-        messages.success(request, f"{part.update(approved=True)} sawal approve ho gaye.")
+        messages.success(request, f"{part.update(approved=True)} sawal manzoor ho gaye.")
     elif action == "delete_pending":
         n = pending.count()
         pending.delete()
-        messages.success(request, f"{n} pending sawal delete ho gaye.")
+        messages.success(request, f"{n} review baqi sawal delete ho gaye.")
     return redirect(back)
 
 
@@ -582,7 +634,7 @@ def review_edit(request, pk):
         if "save_approve" in request.POST:
             obj.approved = True
         obj.save()
-        messages.success(request, "Sawal save ho gaya." + (" Approve bhi ho gaya." if obj.approved and "save_approve" in request.POST else ""))
+        messages.success(request, "Sawal save ho gaya." + (" Manzoor bhi ho gaya." if obj.approved and "save_approve" in request.POST else ""))
         return redirect(back)
     return render(request, "quiz/review_edit.html", {"form": form, "q": q, "next": back})
 
@@ -593,10 +645,10 @@ def question_regenerate(request, pk):
     q = get_object_or_404(access.editable_questions(request.user), pk=pk)
     try:
         services.regenerate_question(q)
-        messages.success(request, "Naya sawal ban gaya (approve karna baqi hai).")
+        messages.success(request, "Naya sawal ban gaya (review baqi hai).")
     except services.AIError as e:
         log.warning("Regenerate question %s failed: %s", pk, services._scrub(e))
-        messages.error(request, f"Naya sawal nahi ban saka: {services._scrub(e)}")
+        messages.error(request, f"Naya sawal nahi ban saka: {services.explain(e, request.user)}")
     except Exception:
         log.exception("Regenerate question %s crashed", pk)
         messages.error(request, "Naya sawal nahi ban saka, dobara koshish karein.")
@@ -608,7 +660,7 @@ def question_regenerate(request, pk):
 def book_approve_all(request, pk):
     book = get_object_or_404(access.books_for(request.user), pk=pk)
     n = access.editable_questions(request.user).filter(book=book, approved=False).update(approved=True)
-    messages.success(request, f"{n} questions approve ho gaye.")
+    messages.success(request, f"{n} sawal manzoor ho gaye.")
     return redirect("book_detail", pk=pk)
 
 
@@ -764,7 +816,7 @@ def paper_from_job(request, job_pk):
     job = get_object_or_404(access.jobs_for(request.user), pk=job_pk)
     approved = list(job.questions.filter(approved=True).select_related("chapter"))
     if not approved:
-        messages.warning(request, "Paper ke liye pehle kam az kam ek sawal approve karein.")
+        messages.warning(request, "Paper ke liye pehle kam az kam ek sawal manzoor karein.")
         return redirect("job_review", job_pk=job.pk)
     form = PaperBuildForm(request.POST or None, user=request.user, initial={"title": f"{job.book.title} - Test", "duration_minutes": 60})
     if request.method == "POST" and form.is_valid():
@@ -776,7 +828,7 @@ def paper_from_job(request, job_pk):
             paper.save_order()
         pending = job.questions.filter(approved=False).count()
         messages.success(request, f"Paper ban gaya ({len(approved)} sawal)." +
-                         (f" {pending} sawal abhi pending hain, woh paper mein nahi aaye." if pending else ""))
+                         (f" {pending} sawal ka review baqi hai, woh paper mein nahi aaye." if pending else ""))
         return redirect("paper_edit", pk=paper.pk)
     return render(request, "quiz/paper_build.html", {
         "form": form, "job": job, "n": len(approved), "marks": sum(q.marks for q in approved),
@@ -812,7 +864,7 @@ def paper_q_remove(request, pk, qid):
     ids = [x.id for x in paper.ordered_questions() if x.id != q.id]
     paper.questions.remove(q)
     paper.save_order(ids)
-    messages.success(request, "Sawal paper se hata diya (question bank mein maujood hai).")
+    messages.success(request, "Sawal paper se hata diya (sawalon ke bank mein maujood hai).")
     return redirect("paper_edit", pk=pk)
 
 
@@ -945,3 +997,30 @@ def template_list(request, pk=None):
     return render(request, "quiz/paper_templates.html", {
         "form": form, "item": item, "admin": admin, "choices": paper_templates.choices(school),
         "default": school.default_template or "simple"})
+
+
+# ---------- school ke apne presets ----------
+@login_required
+@access.admin_required
+def preset_list(request):
+    school = access.school_of(request.user)
+    form = SchoolPresetForm(request.POST or None, school=school)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Preset save ho gaya.")
+        return redirect("preset_list")
+    return render(request, "quiz/presets.html", {"form": form, "items": presets.all_presets(school)[len(presets.PRESETS):]})
+
+
+@login_required
+@access.admin_required
+@require_POST
+def preset_delete(request, pk):
+    get_object_or_404(access.school_of(request.user).presets, pk=pk).delete()
+    messages.success(request, "Preset delete ho gaya.")
+    return redirect("preset_list")
+
+
+# ---------- madad (login ke baghair bhi khulta hai) ----------
+def help_page(request):
+    return render(request, "quiz/help.html", {"faq": helpfaq.FAQ, "video_url": settings.HELP_VIDEO_URL})

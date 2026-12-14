@@ -153,7 +153,7 @@ class _PapersTabState extends State<PapersTab> {
           children: [
             ListTile(
               leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.orange),
-              title: const Text('From AI questions (job)'),
+              title: const Text('From AI questions'),
               subtitle: const Text('A paper from approved questions after review'),
               onTap: () => Navigator.pop(ctx, 'job'),
             ),
@@ -408,7 +408,7 @@ class _JobPickSheetState extends State<_JobPickSheet> {
     } else if (_jobs.isEmpty) {
       body = const EmptyState(
         icon: Icons.auto_awesome_outlined,
-        title: 'No jobs yet',
+        title: 'No requests yet',
         message: 'Pick a book from the Books tab and generate questions first.',
       );
     } else {
@@ -433,7 +433,7 @@ class _JobPickSheetState extends State<_JobPickSheet> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Align(alignment: Alignment.centerLeft, child: Text('Make a paper from which job?', style: Theme.of(context).textTheme.titleMedium)),
+              child: Align(alignment: Alignment.centerLeft, child: Text('Make a paper from which request?', style: Theme.of(context).textTheme.titleMedium)),
             ),
             Flexible(child: body),
           ],

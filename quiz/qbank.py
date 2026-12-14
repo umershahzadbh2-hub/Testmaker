@@ -62,7 +62,7 @@ def filtered(user, params):
     appr = str(params.get("approved") or "").strip()
     if appr:
         if appr not in ("0", "1"):
-            raise ValueError("Approved ki qeemat galat hai.")
+            raise ValueError("Manzoor ki qeemat galat hai.")
         qs = qs.filter(approved=appr == "1")
     if str(params.get("mine") or "") == "1":
         qs = qs.filter(owner=user)

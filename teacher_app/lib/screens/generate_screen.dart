@@ -82,14 +82,22 @@ class _GenerateScreenState extends State<GenerateScreen> {
           .map((e) => ChapterDraft.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
       int? left;
+      Map<String, dynamic>? last;
+      List<Map<String, dynamic>> presets = const [];
       try {
         final d = await _s.api.get('dashboard/'); // baqi had ke liye; na mile to server khud rok dega
         left = d['jobs_left'] == null ? null : asInt(d['jobs_left']);
+        final ls = d['last_settings']; // pichli dafa ki tadad/number/zaban/mushkil
+        if (ls is Map) last = Map<String, dynamic>.from(ls);
+        final ps = d['presets']; // Monthly Test / Mid Term / Final Exam (server se; purane server par nahi hote)
+        if (ps is List) presets = [for (final e in ps) if (e is Map) Map<String, dynamic>.from(e)];
       } catch (_) {}
       if (!mounted) return;
       setState(() {
         _chapters = list;
         _jobsLeft = left;
+        _presets = presets;
+        if (last != null && !_lastApplied) _applyLast(last);
         _loading = false;
       });
     } catch (e) {
@@ -99,6 +107,55 @@ class _GenerateScreenState extends State<GenerateScreen> {
         _loading = false;
       });
     }
+  }
+
+  List<Map<String, dynamic>> _presets = [];
+
+  /// Preset (Monthly Test waghera) ki 6 values lagao.
+  void _applyPreset(Map<String, dynamic> p) {
+    int g(String k, int cur, int min) {
+      final v = p[k];
+      return (v is num && v.toInt() >= min) ? v.toInt() : cur;
+    }
+
+    setState(() {
+      _nMcq = g('n_mcq', _nMcq, 0);
+      _mMcq = g('marks_mcq', _mMcq, 1);
+      _nShort = g('n_short', _nShort, 0);
+      _mShort = g('marks_short', _mShort, 1);
+      _nLong = g('n_long', _nLong, 0);
+      _mLong = g('marks_long', _mLong, 1);
+    });
+  }
+
+  bool _presetOn(Map<String, dynamic> p) =>
+      asInt(p['n_mcq']) == _nMcq &&
+      asInt(p['marks_mcq']) == _mMcq &&
+      asInt(p['n_short']) == _nShort &&
+      asInt(p['marks_short']) == _mShort &&
+      asInt(p['n_long']) == _nLong &&
+      asInt(p['marks_long']) == _mLong;
+
+  bool _lastApplied = false; // dobara load par teacher ki likhi hui values na badlein
+
+  /// Server ki bheji hui pichli settings lagao (sirf theek values; baqi default rehte hain).
+  void _applyLast(Map<String, dynamic> m) {
+    _lastApplied = true;
+    int? n(String k, int min) {
+      final v = m[k];
+      return (v is num && v.toInt() >= min) ? v.toInt() : null;
+    }
+
+    _nMcq = n('n_mcq', 0) ?? _nMcq;
+    _mMcq = n('marks_mcq', 1) ?? _mMcq;
+    _nShort = n('n_short', 0) ?? _nShort;
+    _mShort = n('marks_short', 1) ?? _mShort;
+    _nLong = n('n_long', 0) ?? _nLong;
+    _mLong = n('marks_long', 1) ?? _mLong;
+    final lang = m['language'];
+    if (lang is String && _languages.any((e) => e[0] == lang)) _language = lang;
+    final diff = m['difficulty'];
+    if (diff is String && _difficulties.any((e) => e[0] == diff)) _difficulty = diff;
   }
 
   int get _totalQ => _nMcq + _nShort + _nLong;
@@ -282,6 +339,23 @@ class _GenerateScreenState extends State<GenerateScreen> {
             _section(
               'How many questions?',
               Column(children: [
+                if (_presets.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final p in _presets)
+                          ChoiceChip(
+                            label: Text('${p['name']} (${asInt(p['total_marks'])} marks)'),
+                            selected: _presetOn(p),
+                            selectedColor: const Color(0xFFFFE3C7),
+                            onSelected: _busy ? null : (_) => _applyPreset(p),
+                          ),
+                      ],
+                    ),
+                  ),
                 _typeRow('MCQ', _nMcq, _mMcq, (v) => setState(() => _nMcq = v), (v) => setState(() => _mMcq = v)),
                 _typeRow('Short', _nShort, _mShort, (v) => setState(() => _nShort = v), (v) => setState(() => _mShort = v)),
                 _typeRow('Long', _nLong, _mLong, (v) => setState(() => _nLong = v), (v) => setState(() => _mLong = v)),

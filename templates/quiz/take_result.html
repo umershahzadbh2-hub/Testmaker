@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block content %}
+{% extends "base.html" %}{% block helplink %}{% endblock %}{% block content %}
 <div class="card" style="text-align:center">
 <h1>{{ a.student_name }}</h1>
 <div class="stat"><b>{{ a.score|floatformat:0 }} / {{ a.total|floatformat:0 }}</b>{{ a.percent }}%</div>

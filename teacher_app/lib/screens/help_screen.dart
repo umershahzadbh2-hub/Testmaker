@@ -22,14 +22,14 @@ const _faqs = <_Faq>[
   _Faq(
     'Sawal kam ya ghalat kyun bane?',
     'Why are there fewer or wrong questions?',
-    'Pehle chapters theek karein, phir sirf zaroori hissa (scope) chunein. AI ka free quota khatam ho to message aata hai: thori der baad Retry karein. Har sawal Review mein khud dekh kar approve karein.',
+    'Pehle chapters theek karein, phir sirf zaroori hissa chunein. AI ka free quota khatam ho to message aata hai: thori der baad Retry karein. Har sawal Review mein khud dekh kar approve karein.',
     'Fix the chapters first, then choose only the part you need. If the AI quota runs out you will see a message: retry after a while. Always check each question in Review before approving.',
   ),
   _Faq(
-    'Job "Fail" kyun dikha rahi hai?',
-    'Why does a job show "Failed"?',
-    'Server restart ya net ke masle se job ruk sakti hai. Job screen par Retry dabayein. Roz ki had Retry par nahi ghatti.',
-    'A server restart or network problem can stop a job. Tap Retry on the job screen. Retry does not use up your daily limit.',
+    'Request "Fail" kyun dikha rahi hai?',
+    'Why does a request show "Failed"?',
+    'Server restart ya net ke masle se request ruk sakti hai. Request screen par Retry dabayein. Roz ki had Retry par nahi ghatti.',
+    'A server restart or network problem can stop a request. Tap Retry on the request screen. Retry does not use up your daily limit.',
   ),
   _Faq(
     'Urdu paper ki PDF kaise banayein?',
@@ -50,8 +50,8 @@ const _faqs = <_Faq>[
     'The school admin can set a temporary password from the Teachers screen. Change it after you log in.',
   ),
   _Faq(
-    'Job khatam hone ka alert nahi aata?',
-    'I do not get job-finished alerts',
+    'Sawal tayyar hone ka alert nahi aata?',
+    'I do not get question-ready alerts',
     'Settings > Notifications mein ijazat chalu karein. Kuch phones mein battery saver app band kar deta hai: usi screen ki battery help dekhein.',
     'Allow notifications in Settings > Notifications. Some phones stop apps to save battery: see the battery help on that screen.',
   ),
@@ -172,8 +172,8 @@ class _HelpScreenState extends State<HelpScreen> {
           AppCard(
             child: Column(
               children: [
-                _perm(Icons.notifications_rounded, 'Notifications: job khatam hone ka alert. Android 13+ par ijazat poochi jati hai. Settings > Notifications se chalu/band karein.',
-                    'Notifications: alert when a job finishes. Android 13+ asks for permission. Turn it on or off in Settings > Notifications.'),
+                _perm(Icons.notifications_rounded, 'Notifications: sawal tayyar hone ka alert. Android 13+ par ijazat poochi jati hai. Settings > Notifications se chalu/band karein.',
+                    'Notifications: alert when your questions are ready. Android 13+ asks for permission. Turn it on or off in Settings > Notifications.'),
                 _perm(Icons.folder_open_rounded, 'Files: PDF chunne ke liye phone ka apna picker khulta hai, koi khaas ijazat nahi chahiye.',
                     'Files: the phone\'s own picker opens to choose a PDF; no special permission is needed.'),
                 _perm(Icons.wifi_rounded, 'Internet: upload, sawal banane aur paper ke liye zaroori hai.',

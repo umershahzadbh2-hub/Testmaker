@@ -408,3 +408,22 @@ class PaperTemplate(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class SchoolPreset(models.Model):
+    """School ka apna preset (tadad aur number); Sawal banao form par "Jaldi chunein" mein dikhta hai."""
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="presets")
+    name = models.CharField(max_length=40)
+    n_mcq = models.PositiveSmallIntegerField(default=0)
+    marks_mcq = models.PositiveSmallIntegerField(default=1)
+    n_short = models.PositiveSmallIntegerField(default=0)
+    marks_short = models.PositiveSmallIntegerField(default=3)
+    n_long = models.PositiveSmallIntegerField(default=0)
+    marks_long = models.PositiveSmallIntegerField(default=5)
+
+    class Meta:
+        ordering = ["name", "pk"]
+        constraints = [models.UniqueConstraint(fields=["school", "name"], name="uniq_preset_name_per_school")]
+
+    def __str__(self):
+        return self.name

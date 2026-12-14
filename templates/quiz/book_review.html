@@ -1,13 +1,13 @@
 {% extends "base.html" %}{% block content %}
 <h1>Review: {{ book.title }}</h1>
-<p><a href="{% url 'book_detail' book.pk %}">← Book</a>
-<form class="inline" method="post" action="{% url 'book_approve_all' book.pk %}">{% csrf_token %}<button class="btn">✅ Sab approve</button></form></p>
+<p><a href="{% url 'book_detail' book.pk %}">← Kitab</a>
+<form class="inline" method="post" action="{% url 'book_approve_all' book.pk %}">{% csrf_token %}<button class="btn">✅ Sab manzoor</button></form></p>
 {% for q in items %}<div class="card">
 <b>{{ q.text|linebreaksbr }}</b> <span class="mut">({{ q.get_qtype_display }}, {{ q.marks }} marks, pages {{ q.source_pages }})</span>
 {% if q.qtype == 'MCQ' %}{% for k,v in q.options %}<div class="{% if k == q.correct %}good{% endif %}">{{ k }}. {{ v }}{% if k == q.correct %} ✔{% endif %}</div>{% endfor %}
-{% else %}<p class="mut">Model answer: {{ q.answer_note }}</p>{% endif %}
-<p><form class="inline" method="post" action="{% url 'question_approve' q.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'book_review' book.pk %}"><button class="btn">Approve</button></form>
-<a class="btn sec" href="{% url 'question_edit' q.pk %}">Edit</a>
-<form class="inline" method="post" action="{% url 'question_delete' q.pk %}">{% csrf_token %}<button class="btn red">Delete</button></form></p>
-</div>{% empty %}<div class="card mut">Review ke liye koi question nahi bacha. 🎉</div>{% endfor %}
+{% else %}<p class="mut">Jawab: {{ q.answer_note }}</p>{% endif %}
+<p><form class="inline" method="post" action="{% url 'question_approve' q.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'book_review' book.pk %}"><button class="btn">Manzoor karein</button></form>
+<a class="btn sec" href="{% url 'question_edit' q.pk %}">Theek karein</a>
+<form class="inline" method="post" action="{% url 'question_delete' q.pk %}">{% csrf_token %}<button class="btn red">Radd karein</button></form></p>
+</div>{% empty %}<div class="card mut">Review ke liye koi sawal nahi bacha. 🎉</div>{% endfor %}
 {% endblock %}

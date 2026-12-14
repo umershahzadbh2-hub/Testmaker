@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}{{ book.title }}{% endblock %}{% block content %}
+{% extends "base.html" %}{% load glossary %}{% block title %}{{ book.title }}{% endblock %}{% block content %}
 <style>
 .qgrid{display:grid;grid-template-columns:1fr 84px 84px;gap:8px;align-items:center}
 .qgrid .hd{font-size:.8rem;color:var(--mut)}
@@ -10,16 +10,19 @@
 details.adv{margin:6px 0}details.adv summary{cursor:pointer;color:var(--link)}
 </style>
 <h1>{{ book.title }}</h1>
-<p class="mut">{{ book.subject }} · {{ book.page_count }} pages · {{ n_chapters }} chapters · {{ total }} approved questions</p>
+<p class="mut">{{ book.subject }} · {{ book.page_count }} pages · {{ n_chapters }} chapters · {{ total }} manzoor sawal</p>
 <div class="card"><b>📑 Chapters: {{ n_chapters }}</b>{% if not n_chapters %} <span class="mut">(abhi nahi hain)</span>{% endif %}<br><br>
 <a class="btn" href="{% url 'book_chapters' book.pk %}">{% if n_chapters %}{% if is_school_admin %}Chapters dekhein / badlein{% else %}Chapters dekhein{% endif %}{% elif is_school_admin %}Chapters set karein{% else %}Chapters{% endif %}</a></div>
 
-<div class="card"><h2>✨ Book se sawal banayein</h2>
+<div class="card"><h2>✨ Kitab se sawal banayein</h2>
 {% if jobs_left is not None %}<p class="help">Aaj aap {{ jobs_left }} aur request{{ jobs_left|pluralize }} bana sakte hain (roz ki had: {{ max_jobs }}).</p>{% endif %}
 <form method="post" action="{% url 'book_generate' book.pk %}" id="gen">{% csrf_token %}
 {{ form.non_field_errors }}
+{% if form.remembered %}<p class="help">✔ Pichli dafa ki settings lag gayi hain. Chahein to badal lein.</p>{% endif %}
 
 <h3 style="margin:.4em 0">1. Kitne sawal aur kitne number?</h3>
+<div class="presets" id="presets"><span class="help">Jaldi chunein:</span>
+{% for p in presets %}<button type="button" class="btn sec preset" data-nm="{{ p.n_mcq }}" data-mm="{{ p.marks_mcq }}" data-ns="{{ p.n_short }}" data-ms="{{ p.marks_short }}" data-nl="{{ p.n_long }}" data-ml="{{ p.marks_long }}">{{ p.name }} <span class="help">({{ p.total_marks }} marks)</span></button>{% endfor %}{% if is_school_admin %} <a class="help" href="{% url 'preset_list' %}">+ Apna preset</a>{% endif %}</div>
 <div class="qgrid">
 <span class="hd">Qisam</span><span class="hd">Kitne</span><span class="hd">Har ek ke number</span>
 <b>MCQ</b><input type="number" name="n_mcq" id="n_mcq" min="0" value="{{ form.n_mcq.value|default_if_none:'' }}"><input type="number" name="marks_mcq" id="m_mcq" min="1" value="{{ form.marks_mcq.value|default_if_none:'' }}">
@@ -58,14 +61,14 @@ details.adv{margin:6px 0}details.adv summary{cursor:pointer;color:var(--link)}
 </form></div>
 
 {% if jobs %}<div class="card"><h2>Pichli requests</h2>
-{% for j in jobs %}<p><a href="{% url 'job_detail' j.pk %}">Request #{{ j.pk }}</a> <span class="mut">· {{ j.created|date:"d M, H:i" }} · {{ j.params.total_questions }} sawal · {{ j.params.total_marks }} marks · {{ j.get_status_display }}</span></p>{% endfor %}</div>{% endif %}
+{% for j in jobs %}<p><a href="{% url 'job_detail' j.pk %}">Request #{{ j.pk }}</a> <span class="mut">· {{ j.created|date:"d M, H:i" }} · {{ j.params.total_questions }} sawal · {{ j.params.total_marks }} marks · {{ j.status|job_status }}</span></p>{% endfor %}</div>{% endif %}
 
-{% if pending %}<div class="card"><b>{{ pending }} questions review ke muntazir hain.</b><br><br>
+{% if pending %}<div class="card"><b>{{ pending }} sawal ka review baqi hai.</b><br><br>
 <a class="btn" href="{% url 'book_review' book.pk %}">Review karein</a>
-<form class="inline" method="post" action="{% url 'book_approve_all' book.pk %}">{% csrf_token %}<button class="btn sec" onclick="return confirm('Sab pending sawal approve karein? Pehle short aur long jawab zaroor dekh lein.')">Sab approve</button></form></div>{% endif %}
+<form class="inline" method="post" action="{% url 'book_approve_all' book.pk %}">{% csrf_token %}<button class="btn sec" onclick="return confirm('Sab review baqi sawal manzoor karein? Pehle short aur long jawab zaroor dekh lein.')">Sab manzoor</button></form></div>{% endif %}
 <div class="card">
 <a class="btn sec" href="{% url 'book_file' book.pk %}" target="_blank">PDF kholein</a>
-{% if is_school_admin %}<form class="inline" method="post" action="{% url 'book_delete' book.pk %}" onsubmit="return confirm('Book delete? (Banay hue questions bank me rahenge)')">{% csrf_token %}<button class="btn red">Delete book</button></form>{% endif %}</div>
+{% if is_school_admin %}<form class="inline" method="post" action="{% url 'book_delete' book.pk %}" onsubmit="return confirm('Kitab hatayein? (Bane hue sawal bank mein rahenge)')">{% csrf_token %}<button class="btn red">Kitab hatayein</button></form>{% endif %}</div>
 
 {{ chapter_data|json_script:"ch-data" }}
 <script>
@@ -96,6 +99,21 @@ document.querySelectorAll('#gen input,#gen select').forEach(e=>{e.addEventListen
 document.querySelectorAll('input[name=chapters]').forEach(e=>e.addEventListener('change',()=>{const r=document.querySelector('input[name=scope][value=selected]');if(r&&!r.disabled)r.checked=true;update()}));
 ['page_from','page_to'].forEach(id=>$(id).addEventListener('input',()=>{document.querySelector('input[name=scope][value=pages]').checked=true;update()}));
 update();
+})();
+</script>
+<style>.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}.preset.on{background:var(--pri);color:#fff}.preset.on .help{color:#fff}</style>
+<script>
+(function(){
+  // Preset dabane par 6 fields bharo aur 'input' event bhejo taake upar ka live total/warning update ho.
+  var map=[['n_mcq','nm'],['m_mcq','mm'],['n_short','ns'],['m_short','ms'],['n_long','nl'],['m_long','ml']];
+  var btns=document.querySelectorAll('#presets .preset');
+  function same(b){return map.every(function(x){var e=document.getElementById(x[0]);return e&&String(e.value)===b.dataset[x[1]]})}
+  function mark(){btns.forEach(function(b){b.classList.toggle('on',same(b))})}
+  btns.forEach(function(b){b.addEventListener('click',function(){
+    map.forEach(function(x){var e=document.getElementById(x[0]);if(e){e.value=b.dataset[x[1]];e.dispatchEvent(new Event('input',{bubbles:true}))}});
+    mark()})});
+  document.querySelectorAll('#gen input').forEach(function(e){e.addEventListener('input',mark)});
+  mark();
 })();
 </script>
 {% endblock %}

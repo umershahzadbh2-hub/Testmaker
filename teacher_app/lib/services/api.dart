@@ -80,6 +80,14 @@ class Api {
 
   Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path);
 
+  /// Server ne JSON na bheja ho (proxy / tunnel ka page): status se saaf paigham.
+  static String _statusMessage(int status) {
+    if (status == 413) return 'The file is too big for the server. Choose a smaller file.';
+    if (status == 429) return 'Too many tries. Wait a few minutes and try again.';
+    if (status >= 500) return 'The server is not responding properly. Try again in a few minutes.';
+    return 'The server reply could not be read. Update the app, or ask your school admin ($status).';
+  }
+
   Map<String, dynamic> _finish(int status, String body, bool hadToken) {
     Map<String, dynamic> data = {};
     try {
@@ -87,7 +95,7 @@ class Api {
       if (decoded is Map<String, dynamic>) data = decoded;
     } catch (_) {}
     if (status >= 200 && status < 300 && data['ok'] == true) return data;
-    final msg = (data['error'] as String?) ?? 'The server sent an invalid response ($status).';
+    final msg = (data['error'] as String?) ?? _statusMessage(status);
     if (status == 401 && hadToken) onUnauthorized?.call();
     throw ApiException(msg, status: status, code: data['code'] as String?);
   }

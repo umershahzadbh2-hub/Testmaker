@@ -6,7 +6,7 @@
 <table>
 <tr><th>Cheez</th><th>Istemal</th><th>Had</th></tr>
 <tr><td>AI sawal (is mahine)</td><td>{{ summary.usage.questions_this_month }}</td><td>{% if summary.limits.questions_per_month %}{{ summary.limits.questions_per_month }}{% else %}bila had{% endif %}</td></tr>
-<tr><td>Generation requests (aaj, aap ki)</td><td>{% if jobs_left is None %}-{% else %}{{ jobs_left }} baqi{% endif %}</td><td>{% if summary.limits.jobs_per_day %}{{ summary.limits.jobs_per_day }} / din{% else %}bila had{% endif %}</td></tr>
+<tr><td>Sawal banane ki requests (aaj, aap ki)</td><td>{% if jobs_left is None %}-{% else %}{{ jobs_left }} baqi{% endif %}</td><td>{% if summary.limits.jobs_per_day %}{{ summary.limits.jobs_per_day }} / din{% else %}bila had{% endif %}</td></tr>
 <tr><td>Teachers</td><td>{{ summary.usage.teachers }}</td><td>{% if summary.limits.max_teachers %}{{ summary.limits.max_teachers }}{% else %}bila had{% endif %}</td></tr>
 <tr><td>Books</td><td>{{ summary.usage.books }}</td><td>{% if summary.limits.max_books %}{{ summary.limits.max_books }}{% else %}bila had{% endif %}</td></tr>
 </table>

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>School ke presets</h1>
+<p class="help">Yeh preset aap ke school ke sab teachers ko "Sawal banao" page aur app mein nazar aayenge. Monthly Test, Mid Term aur Final Exam pehle se maujood hain.</p>
+<div class="card">
+<form method="post">{% csrf_token %}
+{{ form.as_p }}
+<button class="btn" type="submit">Preset save karein</button>
+</form>
+</div>
+{% for p in items %}
+<div class="card">
+<b>{{ p.name }}</b> ({{ p.total_marks }} marks)
+<div class="help">MCQ {{ p.n_mcq }} × {{ p.marks_mcq }}, Short {{ p.n_short }} × {{ p.marks_short }}, Long {{ p.n_long }} × {{ p.marks_long }}</div>
+<form method="post" action="{% url 'preset_delete' p.id %}" onsubmit="return confirm('Yeh tayyar setting hatayein?')">{% csrf_token %}<button class="btn sec" type="submit">Hatayein</button></form>
+</div>
+{% empty %}
+<p class="help">Abhi school ka apna koi preset nahi.</p>
+{% endfor %}
+{% endblock %}

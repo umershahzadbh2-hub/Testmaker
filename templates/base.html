@@ -41,6 +41,11 @@ img{max-width:100%}
 .good{color:var(--okt,var(--ok))}.wrong{color:var(--bad)}
 form.inline{display:inline}
 ul.chk{list-style:none;padding:0;max-height:300px;overflow:auto}ul.chk li{padding:4px 0}ul.chk label{display:flex;gap:8px;font-weight:400;margin:0}
+.empty{text-align:center;padding:28px 16px}.empty .eico{font-size:2.4rem;line-height:1}.empty h2{margin:.5em 0 .2em}.empty p{max-width:34em;margin:.3em auto 1em}
+.btn.big{padding:12px 22px;font-size:1.05rem;margin:4px}
+.faq{border-bottom:1px solid var(--bd);padding:8px 0}.faq:last-child{border-bottom:0}.faq summary{cursor:pointer}.faq p{margin:.5em 0 .2em}
+.helpq{position:fixed;right:14px;bottom:14px;width:34px;height:34px;border-radius:50%;background:var(--pri);color:#fff!important;display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.3);z-index:50}
+@media print{.helpq{display:none}}
 </style>
 </head>
 <body>
@@ -48,7 +53,7 @@ ul.chk{list-style:none;padding:0;max-height:300px;overflow:auto}ul.chk li{paddin
 <nav>
 <a href="{% url 'dashboard' %}" class="brand">🏠 Home</a>
 <input type="checkbox" id="navtoggle"><label for="navtoggle" class="burger" aria-label="Menu">☰</label>
-<div class="links"><a href="{% url 'book_list' %}">📚 Books</a><a href="{% url 'question_list' %}">Questions</a><a href="{% url 'paper_list' %}">Papers</a><a href="{% url 'subjects' %}">Subjects</a><a href="{% url 'template_list' %}">Templates</a>{% if is_school_admin %}<a href="{% url 'teachers' %}">Teachers</a><a href="{% url 'plan' %}">💳 Plan</a><a href="{% url 'usage' %}">📊 AI Usage</a>{% endif %}{% if user.is_staff %}<a href="{% url 'ops_dashboard' %}">📈 Admin</a>{% endif %}
+<div class="links"><a href="{% url 'quick_paper' %}">⚡ Quick Paper</a><a href="{% url 'book_list' %}">📚 Kitabein</a><a href="{% url 'question_list' %}">Sawal</a><a href="{% url 'paper_list' %}">Paper</a><a href="{% url 'subjects' %}">Mazameen</a><a href="{% url 'template_list' %}">Paper templates</a>{% if is_school_admin %}<a href="{% url 'teachers' %}">Teachers</a><a href="{% url 'preset_list' %}">Tayyar settings</a><a href="{% url 'plan' %}">💳 Plan</a><a href="{% url 'usage' %}">📊 AI ka kharcha</a>{% endif %}{% if user.is_staff %}<a href="{% url 'ops_dashboard' %}">📈 Admin</a>{% endif %}
 <span class="sp"></span>
 <a href="{% url 'profile' %}" style="display:flex;align-items:center;gap:8px">{% if profile and profile.logo %}<img src="{{ profile.logo.url }}" alt="" style="height:26px;width:26px;object-fit:contain;background:#fff;border-radius:6px">{% endif %}{{ profile.institute_name|default:user.first_name|default:user.username }}</a>
 <form class="inline" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn sec" style="color:#fff;border-color:#fff">Logout</button></form>
@@ -59,5 +64,6 @@ ul.chk{list-style:none;padding:0;max-height:300px;overflow:auto}ul.chk li{paddin
 {% for m in messages %}<div class="msg">{{ m }}</div>{% endfor %}
 {% block content %}{% endblock %}
 </main>
+{% block helplink %}<a class="helpq" href="{% url 'help' %}" title="Madad" aria-label="Madad">?</a>{% endblock %}
 </body>
 </html>

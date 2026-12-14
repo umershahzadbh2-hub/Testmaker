@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block title %}Quick Paper{% endblock %}{% block content %}
+<h1>⚡ Quick Paper</h1>
+<p class="mut">Kitab aur kul marks likhein. AI sawal banata hai, aap ek dafa review karte hain, phir ek click mein paper tayyar.</p>
+<form method="post" class="card" id="qp">{% csrf_token %}
+{% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<label for="{{ form.book.id_for_label }}">{{ form.book.label }}</label>{{ form.book }}{{ form.book.errors }}
+<label for="{{ form.total_marks.id_for_label }}">{{ form.total_marks.label }}</label>
+<div class="chips">{% for m in presets %}<button type="button" class="btn sec chip" data-m="{{ m }}">{{ m }}</button>{% endfor %}</div>
+{{ form.total_marks }}{{ form.total_marks.errors }}
+<p class="help" id="plan">&nbsp;</p>
+<details><summary class="mut">Aur options (zaban, mushkil)</summary>
+<label for="{{ form.language.id_for_label }}">{{ form.language.label }}</label>{{ form.language }}
+<label for="{{ form.difficulty.id_for_label }}">{{ form.difficulty.label }}</label>{{ form.difficulty }}
+<p class="help">Poori kitab se sawal banenge. Sirf kuch chapters chahiye hon to kitab ke page par "Sawal banao" istemal karein.</p>
+</details>
+<p style="margin-top:14px"><button class="btn big" id="go">⚡ Paper banao</button></p>
+{% if jobs_left is not None %}<p class="help">Aaj ki baqi requests: {{ jobs_left }}</p>{% endif %}
+</form>
+<style>.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.chip.on{background:var(--pri);color:#fff}</style>
+<script>
+(function(){
+  // quiz/quick.py ke split_marks jaisa hisaab (sirf andaza dikhane ke liye; asli tadad server tay karta hai)
+  function split(t){var m=Math.round(t*.3),s=Math.round(t*.3/3),l=Math.round(t*.4/5);
+    m+=t-(m+s*3+l*5);while(m<0){if(l){l--;m+=5}else if(s){s--;m+=3}else break}return [m,s,l]}
+  var inp=document.getElementById("{{ form.total_marks.id_for_label }}"),plan=document.getElementById("plan"),chips=document.querySelectorAll(".chip");
+  function show(){var t=parseInt(inp.value,10);
+    chips.forEach(function(c){c.classList.toggle("on",parseInt(c.dataset.m,10)===t)});
+    if(!t||t<{{ min_marks }}||t>{{ max_marks }}){plan.textContent="Kul marks {{ min_marks }} se {{ max_marks }} ke darmiyan likhein.";return}
+    var p=split(t);plan.textContent="Paper mein taqreeban: "+p[0]+" MCQ (1 number), "+p[1]+" Short (3 number), "+p[2]+" Long (5 number) = "+t+" marks."}
+  chips.forEach(function(c){c.addEventListener("click",function(){inp.value=c.dataset.m;show()})});
+  inp.addEventListener("input",show);show();
+  document.getElementById("qp").addEventListener("submit",function(){var b=document.getElementById("go");b.disabled=true;b.textContent="Shuru ho raha hai..."});
+})();
+</script>
+{% endblock %}

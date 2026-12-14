@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block content %}
+{% extends "base.html" %}{% block helplink %}{% endblock %}{% block content %}
 <div class="card" style="position:sticky;top:0;z-index:5;display:flex;justify-content:space-between">
 <b>{{ paper.title }}</b><b id="timer">--:--</b></div>
 <form method="post" id="f">{% csrf_token %}

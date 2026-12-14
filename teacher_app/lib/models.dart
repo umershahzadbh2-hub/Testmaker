@@ -116,6 +116,7 @@ class JobInfo {
     this.totalMarks = 0,
     this.counts = const {},
     this.scopeLabels = const [],
+    this.quick = false,
   });
   final int id;
   final int bookId;
@@ -133,6 +134,7 @@ class JobInfo {
   final int totalMarks;
   final Map<String, int> counts;
   final List<String> scopeLabels;
+  final bool quick;
 
   bool get active => status == 'queued' || status == 'running';
   bool get isDone => status == 'done';
@@ -166,6 +168,7 @@ class JobInfo {
       totalMarks: p == null ? (old?.totalMarks ?? 0) : asInt(p['total_marks']),
       counts: p == null ? (old?.counts ?? const {}) : counts,
       scopeLabels: p == null ? (old?.scopeLabels ?? const []) : ranges,
+      quick: j['quick'] == null ? (old?.quick ?? false) : j['quick'] == true,
     );
   }
 }

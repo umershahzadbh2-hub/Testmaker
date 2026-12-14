@@ -150,7 +150,7 @@ class _PaperFormScreenState extends State<PaperFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final heading = _isEdit ? 'Paper details' : (_fromJob ? 'Paper from job' : 'New paper');
+    final heading = _isEdit ? 'Paper details' : (_fromJob ? 'Paper from request' : 'New paper');
     return Scaffold(
       appBar: AppBar(title: Text(heading)),
       body: Align(

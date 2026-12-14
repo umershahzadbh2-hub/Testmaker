@@ -1,13 +1,17 @@
-{% extends "base.html" %}{% block title %}Request #{{ job.pk }}{% endblock %}{% block content %}
+{% extends "base.html" %}{% load glossary %}{% block title %}Request #{{ job.pk }}{% endblock %}{% block content %}
 <p><a href="{% url 'book_detail' job.book.pk %}">&larr; {{ job.book.title }}</a></p>
 <h1>Sawal banane ki request #{{ job.pk }}</h1>
-<p class="mut">{{ job.created|date:"d M Y, H:i" }} · Status: <b id="st">{{ job.get_status_display }}</b></p>
+<p class="mut">{{ job.created|date:"d M Y, H:i" }} · Status: <b id="st">{{ job.status|job_status }}</b></p>
 
+{% if job.status == 'done' and job.params.quick %}{% if True %}<div class="card" style="border-color:var(--ok)"><b>⚡ Quick Paper</b>
+<p class="mut">Sawal dekh lein (Theek karein, Radd ya "naya sawal banao" se theek karein). Theek hon to neeche button: review baqi sawal manzoor hokar paper ban jayega.</p>
+<form method="post" action="{% url 'quick_finish' job.pk %}">{% csrf_token %}<button class="btn big" onclick="return confirm('Review baqi sawal manzoor kar ke paper banayein? Short aur long jawab pehle dekh lein.')">✅ Theek hai, paper banao</button></form></div>{% endif %}
+{% endif %}
 {% if job.status == 'queued' %}
 <div class="card">
-<form method="post" action="{% url 'job_start' job.pk %}">{% csrf_token %}<button class="btn">▶ Start</button></form>
-<form class="inline" method="post" action="{% url 'job_cancel' job.pk %}" onsubmit="return confirm('Kaam cancel karein?')">{% csrf_token %}<button class="btn sec">Cancel</button></form>
-<p class="help">Start dabane par AI sawal banana shuru karega. Yeh page band karne par bhi kaam jari rehta hai.</p></div>
+<form method="post" action="{% url 'job_start' job.pk %}">{% csrf_token %}<button class="btn">▶ Shuru karein</button></form>
+<form class="inline" method="post" action="{% url 'job_cancel' job.pk %}" onsubmit="return confirm('Kaam radd karein?')">{% csrf_token %}<button class="btn sec">Radd karein</button></form>
+<p class="help">Shuru karein dabane par AI sawal banana shuru karega. Yeh page band karne par bhi kaam jari rehta hai.</p></div>
 {% else %}
 <div class="card" id="box">
 <div style="background:var(--bd);border-radius:8px;overflow:hidden;height:22px"><div id="bar" style="height:100%;width:{{ job.percent }}%;background:{% if job.status == 'failed' %}var(--bad){% elif job.status == 'done' %}var(--ok){% else %}var(--pri){% endif %};transition:width .4s"></div></div>
@@ -15,14 +19,14 @@
 <p id="msg">{{ job.message }}</p>
 <div id="acts">
 {% if job.status == 'running' %}
-<form method="post" action="{% url 'job_cancel' job.pk %}" onsubmit="return confirm('Kaam cancel karein? Ab tak bane sawal review mein mil jayenge.')">{% csrf_token %}<button class="btn red">⏹ Cancel</button></form>
+<form method="post" action="{% url 'job_cancel' job.pk %}" onsubmit="return confirm('Kaam radd karein? Ab tak bane sawal review mein mil jayenge.')">{% csrf_token %}<button class="btn red">⏹ Radd karein</button></form>
 {% elif job.status == 'done' %}
-<a class="btn" href="{% url 'job_review' job.pk %}">Review karein ({{ n_pending }} pending)</a>
+<a class="btn" href="{% url 'job_review' job.pk %}">Review karein ({{ n_pending }} review baqi)</a>
 <a class="btn sec" href="{% url 'job_paper' job.pk %}">📄 Paper banayein</a>
 {% else %}
 {% if n_made %}<a class="btn sec" href="{% url 'job_review' job.pk %}">Ban chuke sawal dekhein ({{ n_pending }})</a>{% endif %}
-<form class="inline" method="post" action="{% url 'job_start' job.pk %}">{% csrf_token %}<button class="btn">🔁 Dobara koshish (Retry)</button></form>
-<p class="help">Retry par jo sawal ban chuke hain woh dobara nahi banenge, sirf baqi banenge.</p>
+<form class="inline" method="post" action="{% url 'job_start' job.pk %}">{% csrf_token %}<button class="btn">🔁 Dobara koshish karein</button></form>
+<p class="help">Dobara koshish par jo sawal ban chuke hain woh dobara nahi banenge, sirf baqi banenge.</p>
 {% endif %}</div></div>
 {% endif %}
 

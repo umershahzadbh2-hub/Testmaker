@@ -8,5 +8,5 @@
 <form method="post">{% csrf_token %}{{ form.non_field_errors }}
 {% for f in form %}{% if f.field.widget.input_type == "checkbox" %}<label style="display:flex;gap:8px">{{ f }} {{ f.label }}</label>{% else %}<label>{{ f.label }}</label>{{ f }}{{ f.errors }}{% endif %}{% endfor %}
 <p><button class="btn">Save</button></p></form>
-{% if item %}<form method="post" onsubmit="return confirm('Template delete karein?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="btn red">Delete</button></form>{% endif %}</div>{% endif %}
+{% if item %}<form method="post" onsubmit="return confirm('Template hatayein?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="btn red">Hatayein</button></form>{% endif %}</div>{% endif %}
 {% endblock %}

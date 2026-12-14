@@ -97,8 +97,8 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> with Widget
                               !available
                                   ? 'This APK was built without Firebase. The app works fine, but you will not get alerts when questions are ready.'
                                   : (_allowed
-                                      ? 'You will get an alert on your phone when a question-generating job finishes or stops, even if the app is closed.'
-                                      : 'You will not get alerts when questions are ready. Jobs keep running; open the app to see progress.'),
+                                      ? 'You will get an alert on your phone when your questions are ready or the request stops, even if the app is closed.'
+                                      : 'You will not get alerts when questions are ready. Requests keep running; open the app to see progress.'),
                               style: const TextStyle(color: AppColors.muted, fontSize: 13),
                             ),
                           ],
@@ -133,7 +133,7 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> with Widget
                   'Go to Battery and choose "Unrestricted" / "No restrictions".',
                   'Xiaomi/Oppo/Vivo: turn on "Autostart" or "Allow background activity".',
                   'In Recent apps, lock this app so it is not cleared.',
-                  'In Notifications, keep "Job updates" on and set Importance to "High".',
+                  'In Notifications, keep "Question updates" on and set Importance to "High".',
                 ])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),

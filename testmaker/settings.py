@@ -121,6 +121,11 @@ MAX_QUESTIONS_PER_JOB = int(os.environ.get("MAX_QUESTIONS_PER_JOB", "200"))   # 
 
 # Online student test (/t/... aur /a/...). Default band: teacher paper print karke khud marking karta hai.
 # .env mein ONLINE_TESTS_ENABLED=1 likh kar dobara on kar sakte hain.
+# Help page par video ka link (.env mein HELP_VIDEO_URL=https://...). Sirf http/https qubool hai.
+HELP_VIDEO_URL = os.environ.get("HELP_VIDEO_URL", "").strip()
+if not HELP_VIDEO_URL.lower().startswith(("http://", "https://")):
+    HELP_VIDEO_URL = ""
+
 ONLINE_TESTS_ENABLED = os.environ.get("ONLINE_TESTS_ENABLED", "0").strip().lower() in ("1", "true", "yes", "on")
 
 PAGES_PER_CHUNK = int(os.environ.get("PAGES_PER_CHUNK", "5"))
@@ -248,3 +253,7 @@ if os.environ.get("PREFIX", "").startswith("/data/data/com.termux") or os.enviro
     from django.core.files import locks as _locks
     _locks.lock = lambda f, flags: True
     _locks.unlock = lambda f: True
+
+# Sawal banane ki request se pehle AI key ki jaanch. Tests mein AI mock hota hai aur key nahi hoti, is liye wahan band.
+import sys
+AI_KEY_PRECHECK = sys.argv[1:2] != ["test"]

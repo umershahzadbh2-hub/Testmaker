@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Madad{% endblock %}{% block content %}
+<h1>❓ Madad</h1>
+<p class="mut">Aam sawalon ke jawab. Phir bhi masla ho to apne school admin se rabta karein.</p>
+{% if video_url %}<div class="card"><b>🎬 Chhoti video guide</b><p><a class="btn" href="{{ video_url }}" target="_blank" rel="noopener">Video dekhein</a></p></div>{% endif %}
+<div class="card">
+{% for q, a in faq %}<details class="faq"><summary><b>{{ q }}</b></summary><p>{{ a }}</p></details>
+{% endfor %}</div>
+{% if not user.is_authenticated %}<p><a href="{% url 'login' %}">&larr; Login</a></p>{% else %}<p><a href="{% url 'dashboard' %}">&larr; Home</a></p>{% endif %}
+{% endblock %}

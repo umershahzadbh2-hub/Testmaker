@@ -1,9 +1,9 @@
 {% extends "base.html" %}{% block content %}
-<h1>📚 Books</h1>
-{% if is_school_admin %}<div class="card"><h2>Nayi book upload karein</h2>
+<h1>📚 Kitabein</h1>
+{% if is_school_admin %}<div class="card" id="upload"><h2>Nayi kitab upload karein</h2>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button class="btn">Upload</button></form></div>
-{% else %}<p class="mut">Yeh school ki shared library hai. Nayi book sirf school admin upload kar sakta hai.</p>{% endif %}
+{% else %}<p class="mut">Yeh school ki shared library hai. Nayi kitab sirf school admin upload kar sakta hai.</p>{% endif %}
 {% for b in items %}<div class="card"><a href="{% url 'book_detail' b.pk %}"><b>{{ b.title }}</b></a>
 <div class="mut">{{ b.subject }} · {{ b.page_count }} pages · {{ b.nq }} questions</div></div>
-{% empty %}<div class="card mut">Koi book nahi.{% if not is_school_admin %} School admin se book upload karwayein.{% endif %}</div>{% endfor %}
+{% empty %}{% if is_school_admin %}{% include "quiz/_empty.html" with icon="📚" title="Pehli kitab upload karein" text="Kitab ka PDF dein, phir AI us se sawal banayega." url="#upload" label="⬆ Kitab upload karein" %}{% else %}{% include "quiz/_empty.html" with icon="📚" title="Abhi koi kitab nahi" text="School admin se kitab upload karwayein, phir yahan nazar aayegi." %}{% endif %}{% endfor %}
 {% include "quiz/_pager.html" %}{% endblock %}

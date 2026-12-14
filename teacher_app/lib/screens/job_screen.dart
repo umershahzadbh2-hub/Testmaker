@@ -8,6 +8,7 @@ import '../services/api.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'paper_edit.dart';
 import 'review_screen.dart';
 
 /// Job ka progress: har 3 second poll, app wapas khulne par foran refresh, Cancel, Retry.
@@ -119,7 +120,7 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
       if (e.status == 404) {
         setState(() => _error = e.message);
       } else if (e.isNetwork) {
-        setState(() => _pollNote = 'You are offline. The job keeps running on the server; we will show it again when you are back online.');
+        setState(() => _pollNote = 'You are offline. The request keeps running on the server; we will show it again when you are back online.');
       } else {
         setState(() => _pollNote = e.message);
       }
@@ -146,11 +147,39 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _quickFinish() async {
+    if (_busy) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Make the paper?'),
+        content: const Text('All remaining questions will be approved. Check the short and long answers first.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, make paper')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final r = await _s.api.post('jobs/${widget.jobId}/quick-finish/');
+      if (!mounted) return;
+      final id = asInt((r['paper'] as Map)['id']);
+      _s.libraryChanged();
+      await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => PaperEditScreen(paperId: id)));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errText(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _confirmCancel() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel this job?'),
+        title: const Text('Cancel this request?'),
         content: const Text('Questions already made will stay. The rest will not be made.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
@@ -281,7 +310,7 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
                       Icon(Icons.info_outline, size: 20, color: AppColors.navyLight),
                       SizedBox(width: 10),
                       Expanded(
-                        child: Text('The job is running on the server. You can close the app or go to another screen and check back here.',
+                        child: Text('Your request is running on the server. You can close the app or go to another screen and check back here.',
                             style: TextStyle(fontSize: 13, color: AppColors.muted)),
                       ),
                     ],
@@ -295,6 +324,14 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
                   icon: const Icon(Icons.rate_review_rounded),
                   label: Text(j.active ? 'Review the ${j.made} questions so far' : 'Review (${j.made} questions)'),
                 ),
+              if (j.quick && !j.active && j.made > 0) ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: _busy ? null : _quickFinish,
+                  icon: const Icon(Icons.description_rounded),
+                  label: const Text('Make paper'),
+                ),
+              ],
               if (j.canStart) ...[
                 const SizedBox(height: 10),
                 FilledButton.icon(
@@ -337,6 +374,6 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
         children: const [SkeletonBox(height: 260), SizedBox(height: 12), SkeletonBox(height: 56)],
       );
     }
-    return Scaffold(appBar: AppBar(title: Text('Job #${widget.jobId}')), body: body);
+    return Scaffold(appBar: AppBar(title: Text('Request #${widget.jobId}')), body: body);
   }
 }

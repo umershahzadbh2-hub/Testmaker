@@ -132,3 +132,30 @@ class RevenueTests(Base):
         r = self.client.get(reverse("ops_dashboard"))
         self.assertContains(r, "Rs. 1500")
         self.assertContains(r, "Basic")
+
+
+class WizardTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.u = User.objects.create_user("wiz", password="x")
+        self.client.login(username="wiz", password="x")
+
+    def _steps(self):
+        from . import onboarding
+        return {s["key"]: s for s in onboarding.steps(self.u)}
+
+    def test_new_user_sees_subject_step_first(self):
+        s = self._steps()
+        self.assertTrue(s["subject"]["current"])
+        self.assertTrue(s["book"]["locked"])
+        r = self.client.get("/")
+        self.assertContains(r, "Shuru karein")
+        self.assertContains(r, "0/5")
+
+    def test_progress_moves_on(self):
+        from .models import Subject
+        Subject.objects.create(owner=self.u, name="English")
+        s = self._steps()
+        self.assertTrue(s["subject"]["done"])
+        self.assertTrue(s["book"]["current"])
+        self.assertContains(self.client.get("/"), "1/5")

@@ -1,20 +1,20 @@
 {% extends "base.html" %}{% block content %}
 <h1>{{ paper.title }}</h1>
 <div class="card">
-<p class="mut">{{ paper.subject }}{% if paper.class_name %} · {{ paper.class_name }}{% endif %}{% if paper.exam_date %} · {{ paper.exam_date|date:"d M Y" }}{% endif %} · {{ questions|length }} questions · {{ paper.total_marks }} marks · {{ paper.duration_minutes }} min</p>
-<a class="btn" href="{% url 'paper_edit' paper.pk %}">✏️ Edit paper</a>
+<p class="mut">{{ paper.subject }}{% if paper.class_name %} · {{ paper.class_name }}{% endif %}{% if paper.exam_date %} · {{ paper.exam_date|date:"d M Y" }}{% endif %} · {{ questions|length }} sawal · {{ paper.total_marks }} marks · {{ paper.duration_minutes }} min</p>
+<a class="btn" href="{% url 'paper_edit' paper.pk %}">✏️ Paper theek karein</a>
 <a class="btn" href="{% url 'paper_print' paper.pk %}" target="_blank">🖨 Print paper</a>
 <a class="btn sec" href="{% url 'paper_print' paper.pk %}?key=1" target="_blank">Answer key</a>
 <a class="btn" href="{% url 'paper_pdf' paper.pk %}">⬇ Download PDF</a>
 <a class="btn sec" href="{% url 'paper_pdf' paper.pk %}?key=1">Key PDF</a>
 <a class="btn sec" href="{% url 'paper_award_list' paper.pk %}" target="_blank">📝 Award list</a>
-<form class="inline" method="post" action="{% url 'paper_delete' paper.pk %}" onsubmit="return confirm('Yeh paper delete karein? (Sawal question bank mein rahenge)')">{% csrf_token %}<button class="btn red">Delete</button></form>
+<form class="inline" method="post" action="{% url 'paper_delete' paper.pk %}" onsubmit="return confirm('Yeh paper hatayein? (Sawal bank mein rahenge)')">{% csrf_token %}<button class="btn red">Hatayein</button></form>
 </div>
 {% if online_tests_enabled and paper.is_online %}<div class="card"><h2>Online test link</h2>
 <input readonly value="{{ link }}" onclick="this.select()">
 <p class="mut">Ye link students ko bhej dein. Unhe login ki zaroorat nahi.</p></div>{% endif %}
-<div class="card"><h2>Questions</h2>
-{% for q in questions %}<p>{{ forloop.counter }}. {{ q.text|truncatechars:140 }} <span class="mut">({{ q.marks }})</span></p>{% empty %}<p class="mut">Koi question nahi.</p>{% endfor %}</div>
+<div class="card"><h2>Sawal</h2>
+{% for q in questions %}<p>{{ forloop.counter }}. {{ q.text|truncatechars:140 }} <span class="mut">({{ q.marks }})</span></p>{% empty %}<p class="mut">Koi sawal nahi.</p>{% endfor %}</div>
 {% if online_tests_enabled %}<div class="card"><h2>Results ({{ attempts|length }})</h2>
 <table><tr><th>Student</th><th>Roll</th><th>Score</th><th>%</th></tr>
 {% for a in attempts %}<tr><td>{{ a.student_name }}</td><td>{{ a.roll_no }}</td><td>{{ a.score|floatformat:0 }}/{{ a.total|floatformat:0 }}</td><td>{{ a.percent }}%</td></tr>

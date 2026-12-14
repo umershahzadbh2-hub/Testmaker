@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}{% if old %}Swap{% else %}Sawal add{% endif %}{% endblock %}{% block content %}
 <p><a href="{% url 'paper_edit' paper.pk %}">&larr; Paper edit</a></p>
-<h1>{% if old %}Sawal badlein{% else %}Question bank se sawal add karein{% endif %}</h1>
+<h1>{% if old %}Sawal badlein{% else %}Sawalon ke bank se sawal shamil karein{% endif %}</h1>
 {% if old %}<div class="card"><div class="mut">Purana sawal ({{ old.get_qtype_display }}, {{ old.marks }} marks):</div>{{ old.text|truncatechars:200 }}</div>{% endif %}
 
 <form method="get" class="card"><div class="grid">
@@ -14,7 +14,7 @@
 <div class="mut">{{ q.get_qtype_display }} · {{ q.marks }} marks{% if q.chapter %} · {{ q.chapter.title|truncatechars:30 }}{% endif %}</div>
 {% if q.qtype == 'MCQ' %}<div class="mut">{% for k,v in q.options %}{{ k }}. {{ v|truncatechars:40 }}{% if k == q.correct %} ✔{% endif %} &nbsp;{% endfor %}</div>{% endif %}
 <form method="post">{% csrf_token %}<input type="hidden" name="pick" value="{{ q.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn">{% if old %}Isse badlein{% else %}Shamil karein{% endif %}</button></form>
-</div>{% empty %}<div class="card mut">Koi munasib approved sawal nahi mila (is subject ke, jo paper mein pehle se na hon).</div>{% endfor %}
+</div>{% empty %}<div class="card mut">Koi munasib manzoor sawal nahi mila (is subject ke, jo paper mein pehle se na hon).</div>{% endfor %}
 
 {% if page.has_other_pages %}<p style="display:flex;justify-content:space-between;align-items:center;gap:8px">
 {% if page.has_previous %}<a class="btn sec" href="?{{ keep }}&page={{ page.previous_page_number }}">&larr; Pehla</a>{% else %}<span></span>{% endif %}

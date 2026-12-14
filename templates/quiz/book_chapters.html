@@ -25,7 +25,7 @@
 <div><label>Se</label><input type="number" name="start_page" value="{{ c.start_page }}" min="1" max="{{ book.page_count }}" required></div>
 <div><label>Tak</label><input type="number" name="end_page" value="{{ c.end_page }}" min="1" max="{{ book.page_count }}" required></div>
 <div class="act"><button class="btn">Save</button>
-<button class="btn red" formaction="{% url 'chapter_delete' book.pk c.pk %}" formnovalidate onclick="return confirm('Yeh chapter hata dein?')">Delete</button></div>
+<button class="btn red" formaction="{% url 'chapter_delete' book.pk c.pk %}" formnovalidate onclick="return confirm('Yeh chapter hata dein?')">Hatayein</button></div>
 </form>{% endif %}</div>
 {% empty %}<p class="mut">Abhi koi chapter nahi. Upar se auto-detect karein ya neeche khud likhein. Chapters ke baghair bhi aap page range se sawal bana sakte hain.</p>{% endfor %}</div>
 

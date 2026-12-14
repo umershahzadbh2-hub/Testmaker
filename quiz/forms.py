@@ -1,11 +1,12 @@
-from . import paper_templates
+from . import presets, paper_templates
 from django import forms
+from django.core.validators import MinValueValidator
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from .models import PaperTemplate, Subject, Question, Paper, Book, School
+from .models import PaperTemplate, Subject, Question, Paper, Book, School, SchoolPreset
 from pypdf import PdfReader
-from . import access, services
+from . import access, lastsettings, quick, services
 
 
 def _drop_online_fields(form):
@@ -243,10 +244,17 @@ class GenerateForm(forms.Form):
     page_from = forms.IntegerField(required=False, min_value=1)
     page_to = forms.IntegerField(required=False, min_value=1)
 
-    def __init__(self, *a, book, **kw):
-        kw.setdefault("initial", {"n_mcq": 10, "marks_mcq": 1, "n_short": 5, "marks_short": 3,
-                                  "n_long": 2, "marks_long": 5, "language": "same", "difficulty": "mixed",
-                                  "scope": "whole", "page_from": 1, "page_to": book.page_count})
+    def __init__(self, *a, book, user=None, **kw):
+        if "initial" not in kw:
+            initial = {"n_mcq": 10, "marks_mcq": 1, "n_short": 5, "marks_short": 3,
+                       "n_long": 2, "marks_long": 5, "language": "same", "difficulty": "mixed",
+                       "scope": "whole", "page_from": 1, "page_to": book.page_count}
+            last = lastsettings.generate_defaults(user) if user is not None else {}
+            initial.update(last)                      # pichli dafa ki tadad, number, zaban, mushkil
+            kw["initial"] = initial
+            self.remembered = bool(last)
+        else:
+            self.remembered = False
         super().__init__(*a, **kw)
         self.book = book
         self.fields["chapters"].queryset = book.chapters.all()
@@ -285,6 +293,45 @@ class GenerateForm(forms.Form):
         return d
 
 
+class QuickPaperForm(forms.Form):
+    """Quick Paper: kitab + kul marks. Tadad khud tay hoti hai (quick.split_marks), phir GenerateForm hi check karta hai."""
+    book = forms.ModelChoiceField(queryset=Book.objects.none(), label="Kitab", empty_label="Kitab chunein")
+    total_marks = forms.IntegerField(label="Paper ke kul marks", min_value=quick.MIN_MARKS, max_value=quick.MAX_MARKS,
+                                     error_messages={"required": "Kul marks likhein.",
+                                                     "min_value": f"Kul marks kam az kam {quick.MIN_MARKS} hon.",
+                                                     "max_value": f"Kul marks zyada se zyada {quick.MAX_MARKS} ho sakte hain.",
+                                                     "invalid": "Kul marks ginti mein likhein."})
+    language = forms.ChoiceField(label="Sawalon ki zaban", choices=GenerateForm.base_fields["language"].choices)
+    difficulty = forms.ChoiceField(label="Mushkil", choices=GenerateForm.base_fields["difficulty"].choices)
+
+    def __init__(self, *a, user, **kw):
+        if "initial" not in kw:
+            kw["initial"] = {"total_marks": 50, "language": "same", "difficulty": "mixed",
+                             **lastsettings.quick_defaults(user)}
+        super().__init__(*a, **kw)
+        self.fields["book"].queryset = access.books_for(user).filter(page_count__gt=0).select_related("subject")
+        only = list(self.fields["book"].queryset[:2])
+        if len(only) == 1:
+            self.initial.setdefault("book", only[0].pk)
+        self.fields["book"].label_from_instance = lambda b: f"{b.title} ({b.subject.name}, {b.page_count} pages)"
+
+    def clean(self):
+        d = super().clean()
+        if self.errors:
+            return d
+        counts, marks = quick.split_marks(d["total_marks"])
+        data = {"scope": "whole", "language": d["language"], "difficulty": d["difficulty"]}
+        for key, n_f, m_f, _label in GenerateForm.TYPES:
+            data[n_f], data[m_f] = counts[key], marks[key]
+        gen = GenerateForm(data, book=d["book"])
+        if not gen.is_valid():
+            msgs = [str(e) for errs in gen.errors.values() for e in errs]
+            raise forms.ValidationError(msgs[0] if msgs else "Sawal ki tadad theek nahi.")
+        self.counts = counts
+        self.params = dict(gen.params, quick=True)
+        return d
+
+
 _DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
 
@@ -314,3 +361,38 @@ class PaperEditForm(_TemplateChoice, forms.ModelForm):
         self.fields["subject"].queryset = access.subjects_for(user)
         _drop_online_fields(self)
         self._add_template(user)
+
+
+class SchoolPresetForm(forms.ModelForm):
+    class Meta:
+        model = SchoolPreset
+        fields = ["name", "n_mcq", "marks_mcq", "n_short", "marks_short", "n_long", "marks_long"]
+        labels = {"name": "Preset ka naam", "n_mcq": "MCQ kitne", "marks_mcq": "Har MCQ ke number",
+                  "n_short": "Short sawal kitne", "marks_short": "Har short ke number",
+                  "n_long": "Long sawal kitne", "marks_long": "Har long ke number"}
+
+    def __init__(self, *a, school, **kw):
+        super().__init__(*a, **kw)
+        self.instance.school = school
+        for f in ("marks_mcq", "marks_short", "marks_long"):
+            self.fields[f].min_value = 1
+            self.fields[f].validators.append(MinValueValidator(1, "Number 1 ya zyada hon."))
+            self.fields[f].widget.attrs["min"] = 1
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        builtin = {p["name"].lower() for p in presets.PRESETS}
+        if name.lower() in builtin or self.instance.school.presets.filter(name__iexact=name).exists():
+            raise forms.ValidationError("Is naam ka preset pehle se hai.")
+        return name
+
+    def clean(self):
+        d = super().clean()
+        if self.errors:
+            return d
+        total = d["n_mcq"] + d["n_short"] + d["n_long"]
+        if total == 0:
+            raise forms.ValidationError("Kam az kam ek qisam ke sawal 1 ya zyada rakhein.")
+        if total > settings.MAX_QUESTIONS_PER_JOB:
+            raise forms.ValidationError(f"Ek dafa me zyada se zyada {settings.MAX_QUESTIONS_PER_JOB} sawal ban sakte hain.")
+        return d

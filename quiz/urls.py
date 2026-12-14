@@ -6,6 +6,7 @@ from . import views_api as api
 urlpatterns = [
     path("", v.dashboard, name="dashboard"),
     path("signup/", v.signup, name="signup"),
+    path("help/", v.help_page, name="help"),
     path("fonts/urdu.ttf", v.urdu_font, name="urdu_font"),
     path("login/", auth_views.LoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
@@ -16,6 +17,8 @@ urlpatterns = [
     path("ops/", v.ops_dashboard, name="ops_dashboard"),
     path("teachers/", v.teachers, name="teachers"),
     path("teachers/<int:pk>/toggle/", v.teacher_toggle, name="teacher_toggle"),
+    path("presets/", v.preset_list, name="preset_list"),
+    path("presets/<int:pk>/delete/", v.preset_delete, name="preset_delete"),
     path("subjects/", v.subjects, name="subjects"),
     path("subjects/<int:pk>/delete/", v.subject_delete, name="subject_delete"),
 
@@ -29,6 +32,8 @@ urlpatterns = [
 
     path("books/", v.book_list, name="book_list"),
     path("books/<int:pk>/", v.book_detail, name="book_detail"),
+    path("quick/", v.quick_paper, name="quick_paper"),
+    path("jobs/<int:job_pk>/quick-finish/", v.quick_finish, name="quick_finish"),
     path("jobs/<int:pk>/", v.job_detail, name="job_detail"),
     path("jobs/<int:pk>/status/", v.job_status, name="job_status"),
     path("jobs/<int:pk>/start/", v.job_start, name="job_start"),
@@ -94,6 +99,8 @@ urlpatterns = [
     path("api/teacher/books/<int:pk>/chapters/replace/", api.chapters_replace, name="api_teacher_chapters_replace"),
     path("api/teacher/books/<int:pk>/chapters/<int:cid>/", api.chapter_detail, name="api_teacher_chapter"),
     path("api/teacher/books/<int:pk>/generate/", api.book_generate, name="api_teacher_generate"),
+    path("api/teacher/quick/", api.quick_paper, name="api_teacher_quick"),
+    path("api/teacher/jobs/<int:pk>/quick-finish/", api.quick_finish, name="api_teacher_quick_finish"),
     path("api/teacher/jobs/", api.jobs, name="api_teacher_jobs"),
     path("api/teacher/jobs/<int:pk>/", api.job_detail, name="api_teacher_job"),
     path("api/teacher/jobs/<int:pk>/status/", api.job_status, name="api_teacher_job_status"),

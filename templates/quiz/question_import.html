@@ -10,7 +10,7 @@
 <input type="file" name="file" accept=".xlsx,.csv" required>
 <label>Subject (jin sawalon ki line mein Subject khali ho unke liye)</label>
 <select name="subject"><option value="">— file ke Subject column se —</option>{% for s in subjects %}<option value="{{ s.id }}" {% if s.id|stringformat:'s' == sid %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
-<label><input type="checkbox" name="approved" {% if approved %}checked{% endif %}> Sawal foran approved (paper mein lagne ke qabil) hon</label>
+<label><input type="checkbox" name="approved" {% if approved %}checked{% endif %}> Sawal foran manzoor (paper mein lagne ke qabil) hon</label>
 <label><input type="checkbox" name="skip_duplicates" {% if skip_dups %}checked{% endif %}> Pehle se maujood ya milte-julte sawal chhor dein</label>
 <p><button class="btn sec" name="action" value="preview">Sirf jaanch (kuch save nahi hoga)</button>
 <button class="btn" name="action" value="import">Import karein</button></p>

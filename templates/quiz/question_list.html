@@ -1,18 +1,19 @@
 {% extends "base.html" %}{% block content %}
-<h1>Question Bank</h1>
+<h1>Sawal Bank</h1>
 <div class="card"><form method="get" class="grid">
 <select name="subject"><option value="">All subjects</option>{% for s in subjects %}<option value="{{ s.id }}" {% if s.id|stringformat:'s' == sid %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
 <select name="type"><option value="">All types</option><option value="MCQ" {% if qtype == 'MCQ' %}selected{% endif %}>MCQ</option><option value="SHORT" {% if qtype == 'SHORT' %}selected{% endif %}>Short</option><option value="LONG" {% if qtype == 'LONG' %}selected{% endif %}>Long</option></select>
 <input name="q" placeholder="Search…" value="{{ term }}">
 <button class="btn">Filter</button></form></div>
-<p><a class="btn" href="{% url 'question_add' %}">+ Add question</a> <a class="btn sec" href="{% url 'question_import' %}">⬆ Import (Excel/CSV)</a> <a class="btn sec" href="{% url 'question_export' %}?format=xlsx&{{ keep }}">⬇ Export Excel</a> <a class="btn sec" href="{% url 'question_export' %}?format=csv&{{ keep }}">⬇ CSV</a></p>
+<p><a class="btn" href="{% url 'question_add' %}">+ Naya sawal</a> <a class="btn sec" href="{% url 'question_import' %}">⬆ Import (Excel/CSV)</a> <a class="btn sec" href="{% url 'question_export' %}?format=xlsx&{{ keep }}">⬇ Export Excel</a> <a class="btn sec" href="{% url 'question_export' %}?format=csv&{{ keep }}">⬇ CSV</a></p>
 {% for q in items %}
 <div class="card">
 <b>{{ q.text|truncatechars:160 }}</b>{% if not q.approved %} <span class="mut">⏳ review baqi</span>{% endif %}
 <div class="mut">{{ q.subject }} · {{ q.get_qtype_display }} · {{ q.marks }} marks · {{ q.get_difficulty_display }}{% if q.correct %} · Ans: {{ q.correct }}{% endif %}</div>
 {% if is_school_admin or q.owner_id == user.id %}<p><a class="btn sec" href="{% url 'question_edit' q.pk %}">Edit</a>
-<form class="inline" method="post" action="{% url 'question_delete' q.pk %}" onsubmit="return confirm('Yeh sawal delete karein?')">{% csrf_token %}<button class="btn red">Delete</button></form></p>{% endif %}
+<form class="inline" method="post" action="{% url 'question_delete' q.pk %}" onsubmit="return confirm('Yeh sawal radd karein?')">{% csrf_token %}<button class="btn red">Radd karein</button></form></p>{% endif %}
 </div>
-{% empty %}<div class="card mut">Koi question nahi mila.</div>{% endfor %}
+{% empty %}{% if term or sid or qtype %}{% url 'question_list' as clear_url %}{% include "quiz/_empty.html" with icon="🔍" title="Is filter se koi sawal nahi mila" text="Search ya filter badal kar dekhein." url=clear_url label="Filter saaf karein" %}
+{% else %}{% url 'book_list' as books_url %}{% url 'question_add' as add_url %}{% include "quiz/_empty.html" with icon="❓" title="Abhi koi sawal nahi" text="Kitab se AI sawal bana sakta hai, ya aap khud likh sakte hain." url=books_url label="📚 Kitab se sawal banayein" url2=add_url label2="+ Khud sawal likhein" %}{% endif %}{% endfor %}
 {% include "quiz/_pager.html" %}
 {% endblock %}

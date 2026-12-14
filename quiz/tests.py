@@ -1043,7 +1043,7 @@ class SchoolSetupTests(SchoolBase):
         self.as_user("teach_a")
         r = self.client.get(reverse("book_list"))
         self.assertContains(r, "Bio")                      # shared library
-        self.assertNotContains(r, "Nayi book upload karein")
+        self.assertNotContains(r, "Nayi kitab upload karein")
 
     def test_teacher_form_validation(self):
         r = self.client.post(reverse("teachers"), {"username": "teach_a", "password": "Tmp-pass-9271"})

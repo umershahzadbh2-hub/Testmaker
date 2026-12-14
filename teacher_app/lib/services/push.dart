@@ -23,7 +23,7 @@ class PushService {
   PushService._();
   static final PushService instance = PushService._();
 
-  /// Server ke teacher_push.CHANNEL_ID wala. Android 8+ mein 'Job updates' naam se dikhta hai.
+  /// Server ke teacher_push.CHANNEL_ID wala. Android 8+ mein 'Question updates' naam se dikhta hai.
   static const String channelId = 'kaam_updates';
 
   bool available = false;
@@ -48,8 +48,8 @@ class PushService {
       final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       await android?.createNotificationChannel(const AndroidNotificationChannel(
         channelId,
-        'Job updates',
-        description: 'Alert when a question-generating job finishes or stops',
+        'Question updates',
+        description: 'Alert when your questions are ready or the request stops',
         importance: Importance.high,
       ));
     } catch (_) {}
@@ -160,7 +160,7 @@ class PushService {
           icon: const Icon(Icons.notifications_active_rounded, color: AppColors.orange, size: 36),
           title: const Text('Turn on notifications?'),
           content: const Text(
-              'Get an alert on your phone when a question-generating job finishes, even if the app is closed. '
+              'Get an alert on your phone when your questions are ready, even if the app is closed. '
               'Your questions or book details are not sent in notifications.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),

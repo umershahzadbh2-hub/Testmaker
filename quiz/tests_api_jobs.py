@@ -310,7 +310,7 @@ class StartCancelTests(JobBase):
         row = GenerationJob.objects.get(pk=j.pk)
         self.assertTrue(row.cancel_requested)
         self.assertEqual(row.status, GenerationJob.RUNNING)           # thread khud rukegi
-        self.assertIn("Cancel ho raha", row.message)
+        self.assertIn("Radd ho raha", row.message)
 
     def test_cancel_finished_gives_409(self):
         for st in (GenerationJob.DONE, GenerationJob.FAILED, GenerationJob.CANCELLED):

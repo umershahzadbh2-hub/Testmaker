@@ -1,26 +1,44 @@
 {% extends "base.html" %}{% block content %}
 <h1>Dashboard</h1>
-<div class="card"><h2>🚀 Yahan se shuru karein</h2>
-<ol style="padding-left:1.2em;margin:.4em 0">
-<li><b>Upload book</b> <span class="mut">(pehle ek subject banayein, phir kitab ka PDF)</span> &rarr; <a href="{% url 'book_list' %}">Books</a></li>
-<li><b>Check chapters</b> <span class="mut">(auto-detect karein ya khud theek karein)</span></li>
-<li><b>Generate questions</b> <span class="mut">(MCQ, short, long &rarr; review aur approve)</span></li>
-<li><b>Make paper and print</b> <span class="mut">(paper banayein, print ya PDF, phir award list)</span> &rarr; <a href="{% url 'paper_list' %}">Papers</a></li>
+<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="btn big" href="{% url 'quick_paper' %}">⚡ Quick Paper</a><span class="mut">Kitab aur marks chunein, baqi kaam khud.</span></div>
+{% if not wizard.complete %}
+<div class="card wiz">
+<h2>🚀 Shuru karein <span class="mut">({{ wizard.done }}/{{ wizard.total }} mukammal)</span></h2>
+<div class="wbar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ wizard.total }}" aria-valuenow="{{ wizard.done }}"><i style="width:{% widthratio wizard.done wizard.total 100 %}%"></i></div>
+<ol class="wsteps">
+{% for s in wizard.steps %}
+<li class="{% if s.done %}done{% elif s.current %}now{% elif s.locked %}lock{% endif %}">
+<span class="tick" aria-hidden="true">{% if s.done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+<div class="wtxt"><b>{{ s.title }}</b>{% if s.done %}<span class="mut"> · ho gaya</span>{% endif %}
+{% if s.current %}<div class="mut">{{ s.hint }}</div><a class="btn" href="{{ s.url }}">{{ s.label }}</a>
+{% elif s.done %}<a class="mut" href="{{ s.url }}">dobara kholein</a>
+{% elif s.locked %}<div class="mut">Pehle upar ka qadam mukammal karein.</div>
+{% else %}<div class="mut">{{ s.hint }}</div><a href="{{ s.url }}">{{ s.label }}</a>{% endif %}
+</div></li>
+{% endfor %}
 </ol>
-<a class="btn" href="{% url 'book_list' %}">📚 Books kholein</a>
 </div>
+{% endif %}
+<style>
+.wbar{height:8px;background:var(--bd);border-radius:99px;overflow:hidden;margin:8px 0 12px}.wbar i{display:block;height:100%;background:var(--ok)}
+.wsteps{list-style:none;padding:0;margin:0}.wsteps li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--bd)}.wsteps li:first-child{border-top:0}
+.wsteps .tick{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--bd);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--mut)}
+.wsteps .done .tick{background:var(--ok);border-color:var(--ok);color:#fff}.wsteps .now .tick{border-color:var(--pri);color:var(--pri)}
+.wsteps .now{background:rgba(79,70,229,.07);margin:0 -10px;padding:12px 10px;border-radius:10px;border-top-color:transparent}
+.wsteps .lock{opacity:.6}.wsteps .now .btn{margin-top:8px;display:inline-block}.wtxt{min-width:0}
+</style>
 <div class="grid">
 <div class="card stat"><b>{{ n_books }}</b>Books</div>
 <div class="card stat"><b>{{ n_chapters }}</b>Chapters</div>
-<div class="card stat"><b>{{ n_q }}</b>Questions<span class="mut" style="display:block;font-size:.8rem">{{ n_approved }} approved · {{ n_pending }} pending</span></div>
+<div class="card stat"><b>{{ n_q }}</b>Sawal<span class="mut" style="display:block;font-size:.8rem">{{ n_approved }} manzoor · {{ n_pending }} review baqi</span></div>
 <div class="card stat"><b>{{ n_p }}</b>Papers</div>
 {% if online_tests_enabled %}<div class="card stat"><b>{{ n_a }}</b>Online attempts</div>{% endif %}
 </div>
 <div class="card">
-<a class="btn" href="{% url 'question_add' %}">+ Question</a>
+<a class="btn" href="{% url 'question_add' %}">+ Naya sawal</a>
 <a class="btn" href="{% url 'paper_create' %}">+ Paper</a>
 </div>
 <div class="card"><h2>Recent papers</h2>
 {% for p in recent %}<p><a href="{% url 'paper_detail' p.pk %}">{{ p.title }}</a> <span class="mut">· {{ p.subject }}</span></p>
-{% empty %}<p class="mut">Abhi koi paper nahi. Upar ke 4 steps se shuru karein.</p>{% endfor %}
+{% empty %}<p class="mut">Abhi koi paper nahi. Upar ke qadamon se shuru karein.</p>{% endfor %}
 </div>{% endblock %}

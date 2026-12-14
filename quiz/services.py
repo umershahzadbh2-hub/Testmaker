@@ -7,7 +7,7 @@ from django.db import connections, transaction
 from django.utils import timezone
 from pypdf import PdfReader, PdfWriter
 
-from . import aiusage
+from . import errors, aiusage
 
 log = logging.getLogger(__name__)
 
@@ -37,8 +37,9 @@ TYPES = ("MCQ", "SHORT", "LONG")
 
 class AIError(RuntimeError):
     """AI call ki ghalti. retryable=True ho to dobara koshish ho sakti hai (429, 5xx, internet, kharab JSON)."""
-    def __init__(self, message, retryable=False):
+    def __init__(self, message, retryable=False, kind=""):
         super().__init__(message)
+        self.kind = kind
         self.retryable = retryable
 
 
@@ -69,7 +70,7 @@ def _content_block(reader, s, e):
 def _call_anthropic(block, ask, system=None):
     import anthropic
     if not settings.ANTHROPIC_API_KEY:
-        raise AIError("ANTHROPIC_API_KEY set nahi hai. .env file mein key likhein.")
+        raise ai_error("no_key")
     client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=180)
     kind, data = block
     part = ({"type": "text", "text": data} if kind == "text" else
@@ -80,6 +81,72 @@ def _call_anthropic(block, ask, system=None):
     u = getattr(msg, "usage", None)
     aiusage.record("anthropic", settings.ANTHROPIC_MODEL, getattr(u, "input_tokens", 0), getattr(u, "output_tokens", 0))
     return "".join(b.text for b in msg.content if b.type == "text")
+
+
+# kind: (kya hua aur kyun, admin ab kya kare, teacher ab kya kare)
+_ASK_ADMIN = "School admin se kahein ke AI key check karein."
+_LATER = "Thori dair baad 'Dobara koshish' karein."
+AI_HELP = {
+    "no_key": ("AI key set nahi hai, is liye sawal nahi ban sakte.",
+               "Django admin > Schools mein Gemini key lagayein.", "School admin se kahein ke AI key lagayein."),
+    "bad_key": ("AI key qabool nahi hui (key ghalat ya band hai).",
+                "Django admin > Schools mein sahi Gemini key lagayein, ya server ki .env wali key check karein.", _ASK_ADMIN),
+    "quota": ("AI key ka quota ya balance khatam ho gaya hai.",
+              "AI provider par billing check karein, ya Django admin > Schools mein doosri key lagayein.",
+              "School admin ko batayein. Free quota ho to kal dobara koshish karein."),
+    "rate": ("AI ki limit lag gayi: kam waqt mein bohat zyada requests.",
+             "2-3 minute baad 'Dobara koshish' karein.", "2-3 minute baad 'Dobara koshish' karein."),
+    "model": ("AI model nahi mila.", "Server ki .env mein AI model ka naam check karein.", "School admin ko batayein."),
+    "network": ("AI server se rabta nahi ho saka.", "Server ka internet check karein. " + _LATER, _LATER),
+    "server": ("AI service abhi masle mein hai.", _LATER, _LATER),
+    "request": ("AI ne yeh request qabool nahi ki.", "Chhota hissa chunein. Masla rahe to server log dekhein.",
+                "Chhota hissa chunein. Masla rahe to school admin ko batayein."),
+    "bad_json": ("AI ka jawab theek shakal mein nahi aaya.", "'Dobara koshish' karein, ya chhota hissa chunein.",
+                 "'Dobara koshish' karein, ya chhota hissa chunein."),
+    "empty": ("AI ne in pages se koi jawab nahi diya.", "Doosre pages ya chapter chun kar dekhein.",
+              "Doosre pages ya chapter chun kar dekhein."),
+}
+
+
+def ai_error(kind, retryable=False, lead=""):
+    return AIError(lead or AI_HELP[kind][0], retryable=retryable, kind=kind)
+
+
+def explain(err, user):
+    """Teacher/admin ke liye paigham: kya hua + ab kya karein (user ke role ke hisaab se)."""
+    msg = _scrub(err)
+    kind = getattr(err, "kind", "")
+    if kind not in AI_HELP:
+        return msg
+    from .access import is_school_admin
+    try:
+        with transaction.atomic():
+            admin = is_school_admin(user)
+    except Exception:
+        admin = False
+    return f"{msg} {AI_HELP[kind][1 if admin else 2]}"
+
+
+def key_problem(school, user):
+    """Job banane se pehle: koi AI key hai? Nahi to paigham, warna None."""
+    if not getattr(settings, "AI_KEY_PRECHECK", True) or school.gemini_api_key:
+        return None
+    key = settings.GEMINI_API_KEY if settings.AI_PROVIDER == "gemini" else settings.ANTHROPIC_API_KEY
+    return None if key else explain(ai_error("no_key"), user)
+
+
+def _http_kind(status, detail):
+    """Provider ke HTTP status aur jawab se ghalti ki qisam."""
+    d = (detail or "").lower()
+    if status == 402 or "credit balance" in d or (status == 429 and "perday" in d):
+        return "quota"
+    if status == 429:
+        return "rate"
+    if status in (401, 403) or (status == 400 and "api key" in d):
+        return "bad_key"
+    if status == 404:
+        return "model"
+    return "server" if status >= 500 else "request"
 
 
 def _gemini_key():
@@ -117,20 +184,20 @@ def _call_gemini(block, ask, system=None, key=None, own_key=False):
     except urllib.error.HTTPError as e:
         detail = ""
         try:
-            detail = e.read().decode(errors="replace")[:200]
+            detail = e.read().decode(errors="replace")[:4000]
         except Exception:
             pass
-        retry = e.code == 429 or e.code >= 500
-        if e.code in (400, 401, 403):
-            who = "Is school ki apni Gemini key" if own_key else "Gemini API key"
-            raise AIError(f"Gemini ne request qabool nahi ki (error {e.code}). {who} check karein. {detail}")
-        raise AIError(f"Gemini error {e.code}. {detail}", retryable=retry)
+        kind = _http_kind(e.code, detail)
+        log.warning("Gemini error %s: %s", e.code, _scrub(detail[:300]))   # provider ka matn sirf log mein
+        lead = "Is school ki apni Gemini key qabool nahi hui." if kind == "bad_key" and own_key else ""
+        raise ai_error(kind, retryable=kind in ("rate", "server"), lead=lead)
     um = res.get("usageMetadata") or {}
     aiusage.record("gemini", settings.GEMINI_MODEL, um.get("promptTokenCount", 0),
                    (um.get("candidatesTokenCount") or 0) + (um.get("thoughtsTokenCount") or 0))
     cands = res.get("candidates") or []
     if not cands:
-        raise AIError(f"Gemini ne jawab nahi diya: {str(res.get('promptFeedback', ''))[:150]}", retryable=True)
+        log.warning("Gemini khali jawab: %s", _scrub(str(res.get("promptFeedback", ""))[:150]))
+        raise ai_error("empty", retryable=True)
     return "".join(p.get("text", "") for p in cands[0].get("content", {}).get("parts", []))
 
 
@@ -144,13 +211,18 @@ def _call_ai(block, ask, system=None):
     except AIError:
         raise
     except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError):
-        raise AIError("Internet ya AI server se rabta nahi hua. Internet check karein.", retryable=True)
+        raise ai_error("network", retryable=True)
     except ImportError:
-        raise AIError("anthropic package install nahi hai: pip install anthropic")
+        log.error("anthropic package install nahi hai: pip install anthropic")
+        raise AIError(errors.AI_SETUP)
     except Exception as e:
         status = getattr(e, "status_code", None)
-        if status in (400, 401, 403, 404):
-            raise AIError(f"AI ne request qabool nahi ki (error {status}). API key aur model ka naam check karein.")
+        log.warning("AI call nakam: %s", _scrub(repr(e))[:300])
+        if status:
+            kind = _http_kind(status, str(e))
+            raise ai_error(kind, retryable=kind in ("rate", "server"))
+        if any(w in type(e).__name__ for w in ("Connection", "Timeout")):
+            raise ai_error("network", retryable=True)
         raise AIError("AI se jawab lene mein masla aaya.", retryable=True)
 
 
@@ -170,7 +242,7 @@ def parse_questions(raw):
     if isinstance(data, dict):
         data = data.get("questions")
     if not isinstance(data, list):
-        raise AIError("AI ka jawab samajh nahi aaya (JSON kharab).", retryable=True)
+        raise ai_error("bad_json", retryable=True)
     return data
 
 
@@ -434,7 +506,10 @@ def _call_with_retry(block, ask, check=None, pause=True):
                 raise
             if attempt < settings.AI_MAX_RETRIES - 1:
                 time.sleep(max(settings.AI_CALL_DELAY, 1) * (2 ** attempt) * 2)
-    raise AIError(f"AI ne {settings.AI_MAX_RETRIES} dafa koshish par bhi theek jawab nahi diya. {_scrub(last)}")
+    if getattr(last, "kind", "") in ("rate", "network", "server"):
+        raise last
+    raise AIError(f"AI ne {settings.AI_MAX_RETRIES} dafa koshish par bhi theek jawab nahi diya. {_scrub(last)}",
+                  kind=getattr(last, "kind", ""))
 
 
 def _ai_questions(job_id, block, ask):
@@ -465,7 +540,7 @@ def _regenerate_question(q):
         reader = PdfReader(book.file.path)
         n_pages = len(reader.pages)
     except Exception:
-        raise AIError("Kitab ki PDF file khul nahi saki.")
+        raise AIError(errors.PDF_OPEN)
     size = settings.PAGES_PER_CHUNK
     m = re.match(r"^(\d+)-(\d+)$", q.source_pages or "")
     if m:
@@ -542,13 +617,12 @@ def _run_generation(job_id):
     except AIError as e:
         n = Question.objects.filter(generation_id=job_id).count()
         extra = f" {n} sawal ban chuke hain, 'Dobara koshish' baqi sawal banayegi." if n else ""
-        _upd(job_id, status=GenerationJob.FAILED, finished=timezone.now(), message=_scrub(e) + extra)
+        _upd(job_id, status=GenerationJob.FAILED, finished=timezone.now(), message=explain(e, job.owner) + extra)
         _push(job_id, "failed")
     except Exception as e:
         log.error("Generation job %s failed: %s", job_id, _scrub(repr(e)))
         _upd(job_id, status=GenerationJob.FAILED, finished=timezone.now(),
-             message="Andaruni masla aaya, kaam ruk gaya. Dobara koshish karein. "
-                     f"({type(e).__name__})")
+             message=errors.JOB_CRASH)
         _push(job_id, "failed")
     else:
         # job asal mein 'done' hui ho tabhi (cancel/fail ki soorat mein upar ke branch push kar chuke)
@@ -581,7 +655,7 @@ def _run(job, Question, Chapter):
     try:
         reader = PdfReader(job.book.file.path)
     except Exception:
-        raise AIError("Kitab ki PDF file khul nahi saki. Dobara upload karke dekhein.")
+        raise AIError(errors.PDF_OPEN)
 
     chapter_objs = {c.pk: c for c in Chapter.objects.filter(book=job.book)}
     done = 0

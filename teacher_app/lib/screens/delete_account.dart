@@ -96,7 +96,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                     style: const TextStyle(height: 1.45),
                   ),
                   const SizedBox(height: 8),
-                  const Text('If a question-generating job is running, finish or cancel it first.',
+                  const Text('If a question request is running, finish or cancel it first.',
                       style: TextStyle(color: AppColors.muted, fontSize: 13)),
                 ],
               ),

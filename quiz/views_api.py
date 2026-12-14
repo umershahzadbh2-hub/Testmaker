@@ -53,9 +53,9 @@ from django.utils.text import slugify
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.csrf import csrf_exempt
 
-from . import access, aiusage, billing, qbank, qbank_io, services, teacher_push
+from . import errors, access, aiusage, billing, lastsettings, presets, qbank, qbank_io, quick, services, teacher_push
 from . import views as web            # _jobs_left aur LIST_PER_PAGE web ke saath ek hi rahein
-from .forms import (BookForm, GenerateForm, PaperBuildForm, PaperEditForm, PaperForm, ProfileForm, QuestionForm,
+from .forms import (QuickPaperForm, BookForm, GenerateForm, PaperBuildForm, PaperEditForm, PaperForm, ProfileForm, QuestionForm,
                     ReviewEditForm, SubjectForm, TeacherForm)
 from .models import Book, Chapter, GenerationJob, Profile, Question, TeacherPushToken
 
@@ -71,7 +71,7 @@ MSG_BAD_LOGIN = "Username ya password galat hai."
 MSG_LOCKED = "Bohat zyada galat koshish ho gayin. 15 minute baad dobara koshish karein."
 MSG_INACTIVE = "Aap ka account band hai, school admin se rabta karein."
 MSG_ADMIN_ONLY = "Yeh kaam sirf school admin kar sakta hai."
-MSG_SERVER = "Server mein masla aa gaya. Thori dair baad dobara koshish karein."
+MSG_SERVER = errors.SERVER
 
 
 class ApiError(Exception):
@@ -167,7 +167,8 @@ def _wrap(view, methods, needs_token, admin_only):
         except PermissionDenied as e:
             resp = _err(str(e) or MSG_ADMIN_ONLY, 403)
         except Http404 as e:
-            resp = _err(str(e) or "Nahi mila.", 404)
+            msg = str(e)                                  # Django ka English "No X matches..." na dikhayein
+            resp = _err(errors.NOT_FOUND if not msg or "matches the given query" in msg else msg, 404)
         except Exception:                                # asli wajah log mein (keys redact hoti hain)
             log.exception("teacher api error: %s %s", request.method, request.path)
             resp = _err(MSG_SERVER, 500)
@@ -443,6 +444,8 @@ def dashboard(request):
         running_jobs=[job_brief(j) for j in running],
         jobs_left=web._jobs_left(u),                          # None = koi had nahi
         max_jobs_per_day=billing.jobs_per_day(access.school_of(u)),
+        presets=presets.all_presets(access.school_of(u)),                          # Monthly Test / Mid Term / Final Exam
+        last_settings=lastsettings.generate_defaults(u),       # pichli dafa ki tadad/number/zaban/mushkil ({} = koi nahi)
         recent_papers=[{"id": p.pk, "title": p.title, "subject": p.subject.name,
                         "class_name": p.class_name, "created": _iso(p.created)} for p in recent],
     )
@@ -765,6 +768,7 @@ def job_json(j, detail=False):
         "can_start": j.status in (GenerationJob.QUEUED, GenerationJob.FAILED, GenerationJob.CANCELLED),
         "can_cancel": j.is_active,
         "can_review": made > 0,
+        "quick": bool((j.params or {}).get("quick")),
         "created": _iso(j.created), "started": _iso(j.started), "finished": _iso(j.finished),
     }
     if detail:
@@ -799,10 +803,13 @@ def book_generate(request, pk):
     form = GenerateForm(data, book=book)
     with _QUOTA_LOCK:
         if web._jobs_left(u) == 0:
-            raise ApiError(f"Aaj ki had poori ho gayi: ek din mein {billing.jobs_per_day(access.school_of(u))} generation requests "
+            raise ApiError(f"Aaj ki had poori ho gayi: ek din mein {billing.jobs_per_day(access.school_of(u))} sawal banane ki requests "
                            "ho sakti hain. Kal dobara koshish karein.", 429, code="daily_limit", jobs_left=0)
         if not form.is_valid():
             raise _generate_error(form)
+        key_msg = services.key_problem(access.school_of(u), u)
+        if key_msg:
+            raise ApiError(key_msg, 503, code="no_ai_key")
         quota_msg = billing.check_generate(access.school_of(u), form.params.get("total_questions", 0))
         if quota_msg:
             raise ApiError(quota_msg, 429, code="quota_exceeded",
@@ -816,6 +823,62 @@ def book_generate(request, pk):
     started = services.start_job(job.pk)
     job = _job_qs(u).get(pk=job.pk)
     return _ok(201, job=job_json(job, detail=True), started=bool(started), duplicate=False, jobs_left=web._jobs_left(u))
+
+
+@teacher_api("GET", "POST")
+def quick_paper(request):
+    """Quick Paper. GET: kitabein aur defaults. POST {book, total_marks, language, difficulty}: sawal banana shuru."""
+    u = request.user
+    if request.method == "GET":
+        form = QuickPaperForm(user=u)
+        books = [{"id": b.pk, "title": b.title, "subject": b.subject.name, "pages": b.page_count}
+                 for b in form.fields["book"].queryset]
+        return _ok(books=books, presets=list(quick.PRESETS), min_marks=quick.MIN_MARKS, max_marks=quick.MAX_MARKS,
+                   defaults={k: form.initial[k] for k in ("total_marks", "language", "difficulty")},
+                   jobs_left=web._jobs_left(u))
+    _throttle(request, "generate", u.pk)
+    data = dict(_data(request))
+    for key, default in (("language", "same"), ("difficulty", "mixed")):
+        if not data.get(key):
+            data[key] = default
+    form = QuickPaperForm(data, user=u)
+    with _QUOTA_LOCK:
+        if web._jobs_left(u) == 0:
+            raise ApiError(f"Aaj ki had poori ho gayi: ek din mein {billing.jobs_per_day(access.school_of(u))} sawal banane ki requests "
+                           "ho sakti hain. Kal dobara koshish karein.", 429, code="daily_limit", jobs_left=0)
+        if not form.is_valid():
+            raise _form_error(form)
+        key_msg = services.key_problem(access.school_of(u), u)
+        if key_msg:
+            raise ApiError(key_msg, 503, code="no_ai_key")
+        quota_msg = billing.check_generate(access.school_of(u), form.params.get("total_questions", 0))
+        if quota_msg:
+            raise ApiError(quota_msg, 429, code="quota_exceeded",
+                           questions_left=billing.questions_left(access.school_of(u)))
+        book = form.cleaned_data["book"]
+        since = timezone.now() - timedelta(seconds=JOB_DEDUP_SECONDS)
+        for j in GenerationJob.objects.filter(owner=u, book=book, created__gte=since, status__in=[
+                GenerationJob.QUEUED, GenerationJob.RUNNING]).select_related("book", "owner"):
+            if j.params == form.params:
+                return _ok(200, job=job_json(j, detail=True), started=True, duplicate=True)
+        job = GenerationJob.objects.create(owner=u, book=book, params=form.params, status=GenerationJob.QUEUED)
+    started = services.start_job(job.pk)
+    job = _job_qs(u).get(pk=job.pk)
+    return _ok(201, job=job_json(job, detail=True), started=bool(started), duplicate=False)
+
+
+@teacher_api("POST")
+def quick_finish(request, pk):
+    """Quick Paper ki request se ek tap mein paper (baqi sawal manzoor ho jate hain)."""
+    job = _obj(_job_qs(request.user), pk, "Request nahi mili.")
+    if not (job.params or {}).get("quick"):
+        raise ApiError("Yeh Quick Paper ki request nahi hai.", 400, code="not_quick")
+    if job.is_active:
+        raise ApiError("Abhi sawal ban rahe hain. Mukammal hone dein.", 409, code="job_active")
+    paper, created = quick.finish(job, request.user)
+    if paper is None:
+        raise ApiError("Abhi koi sawal nahi bana. Dobara koshish karein.", 400, code="no_questions")
+    return _paper_reply(request, paper.pk, 201 if created else 200)
 
 
 @teacher_api("GET")
@@ -843,7 +906,7 @@ def jobs(request):
 
 def _my_job(request, pk):
     """Job (apni, admin ke liye school ki), purani atki hui 'running' ho to failed karke."""
-    return services.refresh_job_state(_obj(_job_qs(request.user), pk, "Job nahi mili."))
+    return services.refresh_job_state(_obj(_job_qs(request.user), pk, "Request nahi mili."))
 
 
 @teacher_api("GET")
@@ -877,7 +940,7 @@ def job_cancel(request, pk):
         GenerationJob.objects.filter(pk=job.pk, status=GenerationJob.QUEUED).update(
             status=GenerationJob.CANCELLED, finished=timezone.now(), message="Kaam shuru hone se pehle cancel kiya.")
     elif job.status == GenerationJob.RUNNING:
-        GenerationJob.objects.filter(pk=job.pk).update(cancel_requested=True, message="Cancel ho raha hai, ek lamha...")
+        GenerationJob.objects.filter(pk=job.pk).update(cancel_requested=True, message="Radd ho raha hai, ek lamha...")
     else:
         raise ApiError("Yeh kaam ab cancel nahi ho sakta (pehle hi khatam ho chuka hai).", 409)
     return _ok(job=job_json(_job_qs(request.user).get(pk=job.pk), detail=True))
@@ -916,12 +979,12 @@ def _review_scope(request, job_id, book_id):
     """(job, book, queryset): views._review_scope jaisa. Job: apni (admin: school ki). Book: sirf editable sawal."""
     u = request.user
     if job_id:
-        job = _obj(_job_qs(u), job_id, "Job nahi mili.")
+        job = _obj(_job_qs(u), job_id, "Request nahi mili.")
         return job, job.book, Question.objects.filter(generation=job)
     if book_id:
         book = _obj(access.books_for(u), book_id, "Book nahi mili.")
         return None, book, access.editable_questions(u).filter(book=book)
-    raise ApiError("Job ya book batayein.", 400)
+    raise ApiError("Request ya kitab batayein.", 400)
 
 
 @teacher_api("GET")
@@ -1066,7 +1129,7 @@ def question_regenerate(request, pk):
         services.regenerate_question(q)
     except services.AIError as e:
         log.warning("api regenerate question %s failed: %s", pk, services._scrub(e))
-        raise ApiError(f"Naya sawal nahi ban saka: {services._scrub(e)}", 502, code="ai_error")
+        raise ApiError(f"Naya sawal nahi ban saka: {services.explain(e, request.user)}", 502, code="ai_error")
     except Exception:
         log.exception("api regenerate question %s crashed", pk)
         raise ApiError("Naya sawal nahi ban saka, dobara koshish karein.", 502, code="ai_error")
@@ -1190,7 +1253,7 @@ def questions(request):
     appr = (g.get("approved") or "").strip()
     if appr:
         if appr not in ("0", "1"):
-            raise ApiError("Approved ki qeemat galat hai.", 400)
+            raise ApiError("Manzoor ki qeemat galat hai.", 400)
         qs = qs.filter(approved=appr == "1")
     if g.get("mine") == "1":
         qs = qs.filter(owner=u)
@@ -1263,7 +1326,7 @@ def question_import(request):
 # ================================================================ Phase T9: papers
 PAPER_LABELS = {"title": "Paper ka naam", "exam_name": "Exam ka naam", "subject": "Subject", "class_name": "Class",
                 "exam_date": "Tareekh", "instructions": "Hidayat", "duration_minutes": "Waqt (minute)"}
-MSG_ONLY_APPROVED = "Sirf approved sawal paper mein lag sakte hain."
+MSG_ONLY_APPROVED = "Sirf manzoor sawal paper mein lag sakte hain."
 
 
 def _paper_error(form):
@@ -1371,7 +1434,7 @@ def papers(request):
         if ids:
             found = {q.pk: q for q in access.questions_for(u).filter(approved=True, pk__in=ids)}
             if len(found) != len(set(ids)):
-                raise ApiError("Kuch sawal nahi mile ya approved nahi hain. " + MSG_ONLY_APPROVED, 400)
+                raise ApiError("Kuch sawal nahi mile ya manzoor nahi hain. " + MSG_ONLY_APPROVED, 400)
             chosen = [found[i] for i in dict.fromkeys(ids)]      # bheje gaye ids ki tarteeb barqarar
         form_data = {k: ("" if data.get(k) is None else str(data.get(k)))
                      for k in ("title", "exam_name", "subject", "class_name", "exam_date", "instructions", "random_count")
@@ -1409,10 +1472,10 @@ def papers(request):
 @teacher_api("POST")
 def job_paper(request, pk):
     """Review ke baad: job ke approved sawalon se paper (views.paper_from_job). Pending sawal shamil nahi."""
-    job = _obj(_job_qs(request.user), pk, "Job nahi mili.")
+    job = _obj(_job_qs(request.user), pk, "Request nahi mili.")
     approved = list(job.questions.filter(approved=True).select_related("chapter"))
     if not approved:
-        raise ApiError("Paper ke liye pehle kam az kam ek sawal approve karein.", 400, code="no_approved")
+        raise ApiError("Paper ke liye pehle kam az kam ek sawal manzoor karein.", 400, code="no_approved")
     data = _data(request)
     form_data = {k: str(data[k]) for k in ("title", "exam_name", "class_name", "exam_date", "instructions", "duration_minutes")
                  if data.get(k) is not None}
@@ -1506,7 +1569,7 @@ def paper_add(request, pk):
         raise ApiError("Sawal chunein.", 400)
     with transaction.atomic():
         paper = _my_paper(request, pk)
-        new = _obj(_paper_pool(request, paper), int(qid), "Yeh sawal nahi mila ya approved nahi hai.")
+        new = _obj(_paper_pool(request, paper), int(qid), "Yeh sawal nahi mila ya manzoor nahi hai.")
         ids = [x.id for x in paper.ordered_questions()]
         paper.questions.add(new)
         paper.save_order(ids + [new.id])

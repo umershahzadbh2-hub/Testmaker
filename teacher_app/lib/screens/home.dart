@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'job_screen.dart';
 import 'paper_edit.dart';
+import 'quick_paper.dart';
 import 'upload_book.dart';
 
 /// Home tab: dashboard ke numbers, chal rahe jobs, shortcuts.
@@ -124,6 +125,23 @@ class _HomeTabState extends State<HomeTab> {
               const SizedBox(height: 14),
               if (_offline) ...[const OfflineBanner(), const SizedBox(height: 12)],
               if (_error != null) ...[OfflineBanner(message: _error!), const SizedBox(height: 12)],
+              for (final b in [
+                (Icons.bolt_rounded, 'Quick Paper', () {
+                  Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const QuickPaperScreen()));
+                }),
+                (Icons.auto_awesome_rounded, 'Make questions', () => widget.onGoTab(1)),
+                (Icons.description_rounded, 'Papers', () => widget.onGoTab(3)),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: FilledButton.icon(
+                    onPressed: b.$3,
+                    icon: Icon(b.$1, size: 26),
+                    label: Text(b.$2, style: const TextStyle(fontSize: 18)),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60)),
+                  ),
+                ),
+              const SizedBox(height: 10),
               LayoutBuilder(builder: (context, c) {
                 final cols = c.maxWidth >= 520 ? 3 : 2;
                 const gap = 12.0;
@@ -140,8 +158,8 @@ class _HomeTabState extends State<HomeTab> {
                         icon: Icons.rate_review_rounded, label: tr('Pending review'), value: '${n('pending')}', color: AppColors.orange)),
                     cell(StatCard(icon: Icons.description_rounded, label: tr('Papers'), value: '${n('papers')}')),
                     cell(StatCard(
-                        icon: Icons.autorenew_rounded, label: tr('Running jobs'), value: '${running.length}', color: AppColors.navyLight)),
-                    cell(StatCard(icon: Icons.bolt_rounded, label: tr('Jobs left today'), value: quota, color: AppColors.orange)),
+                        icon: Icons.autorenew_rounded, label: tr('Running requests'), value: '${running.length}', color: AppColors.navyLight)),
+                    cell(StatCard(icon: Icons.bolt_rounded, label: tr('Requests left today'), value: quota, color: AppColors.orange)),
                   ],
                 );
               }),
@@ -159,27 +177,17 @@ class _HomeTabState extends State<HomeTab> {
                       onPressed: _upload,
                     ),
                   ActionChip(
-                    avatar: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: Text(tr('View books')),
-                    onPressed: () => widget.onGoTab(1),
-                  ),
-                  ActionChip(
                     avatar: const Icon(Icons.quiz_rounded, size: 18),
                     label: Text(tr('Questions')),
                     onPressed: () => widget.onGoTab(2),
                   ),
-                  ActionChip(
-                    avatar: const Icon(Icons.description_rounded, size: 18),
-                    label: Text(tr('Papers')),
-                    onPressed: () => widget.onGoTab(3),
-                  ),
                 ],
               ),
               const SizedBox(height: 20),
-              Text(tr('Running jobs'), style: Theme.of(context).textTheme.titleMedium),
+              Text(tr('Running requests'), style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 10),
               if (running.isEmpty)
-                AppCard(child: Text(tr('No job is running right now.'), style: const TextStyle(color: AppColors.muted)))
+                AppCard(child: Text(tr('No request is running right now.'), style: const TextStyle(color: AppColors.muted)))
               else
                 for (final j in running)
                   Padding(

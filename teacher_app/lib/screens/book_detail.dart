@@ -227,7 +227,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               ],
               if (b.jobs.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                Text('Recent jobs', style: Theme.of(context).textTheme.titleMedium),
+                Text('Recent requests', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
                 for (final j in b.jobs)
                   Padding(
@@ -236,7 +236,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       onTap: () => _openJob(j),
                       child: Row(
                         children: [
-                          Expanded(child: Text('Job #${j.id}${j.status == 'running' || j.status == 'queued' ? '  (${j.percent}%)' : ''}')),
+                          Expanded(child: Text('Request #${j.id}${j.status == 'running' || j.status == 'queued' ? '  (${j.percent}%)' : ''}')),
                           Text(jobStatusLabel(j.status), style: const TextStyle(color: AppColors.muted)),
                           const SizedBox(width: 4),
                           const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
