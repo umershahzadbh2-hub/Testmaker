@@ -768,7 +768,7 @@ def job_json(j, detail=False):
         "can_start": j.status in (GenerationJob.QUEUED, GenerationJob.FAILED, GenerationJob.CANCELLED),
         "can_cancel": j.is_active,
         "can_review": made > 0,
-        "quick": bool((j.params or {}).get("quick")),
+        "quick": bool((j.params or {}).get("quick") or (j.params or {}).get("make_paper")),
         "created": _iso(j.created), "started": _iso(j.started), "finished": _iso(j.finished),
     }
     if detail:
@@ -814,6 +814,8 @@ def book_generate(request, pk):
         if quota_msg:
             raise ApiError(quota_msg, 429, code="quota_exceeded",
                            questions_left=billing.questions_left(access.school_of(u)))
+        if data.get("make_paper") in (True, "1", 1, "true"):
+            form.params["make_paper"] = True              # app ka Paper wizard: baad mein ek tap se paper
         since = timezone.now() - timedelta(seconds=JOB_DEDUP_SECONDS)
         for j in GenerationJob.objects.filter(owner=u, book=book, created__gte=since, status__in=[
                 GenerationJob.QUEUED, GenerationJob.RUNNING]).select_related("book", "owner"):
@@ -871,7 +873,7 @@ def quick_paper(request):
 def quick_finish(request, pk):
     """Quick Paper ki request se ek tap mein paper (baqi sawal manzoor ho jate hain)."""
     job = _obj(_job_qs(request.user), pk, "Request nahi mili.")
-    if not (job.params or {}).get("quick"):
+    if not ((job.params or {}).get("quick") or (job.params or {}).get("make_paper")):
         raise ApiError("Yeh Quick Paper ki request nahi hai.", 400, code="not_quick")
     if job.is_active:
         raise ApiError("Abhi sawal ban rahe hain. Mukammal hone dein.", 409, code="job_active")

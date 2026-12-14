@@ -323,10 +323,38 @@ class DedupeTests(SimpleTestCase):
             services.parse_questions("no json at all")
 
     def test_invalid_mcq_rejected(self):
-        ok = {"type": "MCQ", "text": "q", "options": {"A": "1", "B": "2", "C": "3", "D": "4"}, "correct": "C"}
+        ok = {"type": "MCQ", "text": "Which gas do plants take in?", "options": {"A": "Oxygen", "B": "Nitrogen", "C": "Carbon dioxide", "D": "Hydrogen"}, "correct": "C"}
         self.assertIsNotNone(services.normalize_question(ok))
         self.assertIsNone(services.normalize_question(dict(ok, correct="E")))
         self.assertIsNone(services.normalize_question(dict(ok, options={"A": "1", "B": "2", "C": "3"})))
+
+    def test_unusable_questions_rejected(self):
+        mcq = {"type": "MCQ", "text": "Which gas do plants take in?", "options": {"A": "Oxygen", "B": "Nitrogen", "C": "Carbon dioxide", "D": "Hydrogen"}, "correct": "C"}
+        short = {"type": "SHORT", "text": "What is photosynthesis?", "answer": "Plants make food using sunlight."}
+        long = {"type": "LONG", "text": "Explain the process of photosynthesis.", "answer": "1) Light is absorbed 2) Water splits 3) Sugar is made"}
+        for q in (mcq, short, long):
+            self.assertIsNotNone(services.normalize_question(q))
+        n = services.normalize_question
+        self.assertIsNone(n(dict(mcq, text="Why?")))                                        # adhoora
+        self.assertIsNone(n(dict(mcq, text="What is shown on page 12?")))                   # page ka hawala
+        self.assertIsNone(n(dict(mcq, text="According to the passage, who spoke?")))
+        self.assertIsNone(n(dict(mcq, text="Look at Figure 2 and answer.")))
+        self.assertIsNone(n(dict(mcq, options=dict(mcq["options"], D="All of the above"))))
+        self.assertIsNone(n(dict(mcq, options=dict(mcq["options"], D="Both A and B"))))
+        self.assertIsNone(n(dict(mcq, options=dict(mcq["options"], D="x" * 301))))          # katne se kharab hota
+        self.assertIsNone(n(dict(short, answer="")))                                        # marking ke liye jawab nahi
+        self.assertIsNone(n(dict(long, answer="ok")))
+        self.assertIsNotNone(n(dict(mcq, text="Which of the following is a gas?")))        # aam lafz theek
+
+    def test_evidence_must_be_in_the_pages(self):
+        page = "Photosynthesis is the process by which green plants make food using sunlight, water and carbon dioxide."
+        short = {"type": "SHORT", "text": "What is photosynthesis?", "answer": "Plants make food using sunlight."}
+        good = dict(short, evidence="green plants make food using sunlight")
+        made_up = dict(short, evidence="animals digest proteins in stomach acid daily")
+        self.assertIsNotNone(services.normalize_question(good, page))
+        self.assertIsNone(services.normalize_question(made_up, page))
+        self.assertIsNotNone(services.normalize_question(made_up))          # pages ka text na ho to jaanch nahi
+        self.assertIsNotNone(services.normalize_question(short, page))      # evidence na likha ho to rok nahi
 
 
 class EngineTests(EngineBase):
@@ -358,6 +386,36 @@ class EngineTests(EngineBase):
         self.assertEqual(self.counts(job), {"MCQ": 6, "SHORT": 3, "LONG": 3})
         self.assertTrue(any("Do NOT repeat" in a for a in ai.asks))
         self.assertEqual(job.status, GenerationJob.DONE)
+
+    def test_shortage_of_one_chapter_filled_from_other_chapters(self):
+        class NoFirstChapter(FakeAI):
+            """Pehle chapter (pages 1-10) se kuch nahi nikalta; baqi chapters theek."""
+            def __call__(self, block, ask, system=None):
+                m = _re.search(r"pages (\d+)-(\d+)", ask)
+                if m and int(m.group(1)) <= 10:
+                    self.calls += 1
+                    return json.dumps({"questions": []})
+                return super().__call__(block, ask, system)
+        job = self.run_job(self.job(counts=(6, 3, 3)), NoFirstChapter())
+        self.assertEqual(job.status, GenerationJob.DONE, job.message)
+        self.assertEqual(self.counts(job), {"MCQ": 6, "SHORT": 3, "LONG": 3})      # paper mein kami nahi
+        self.assertIn("Tamam", job.message)
+
+    def test_rejected_questions_are_replaced(self):
+        class BadFirst(FakeAI):
+            """Pehli call ke sab SHORT sawal bina jawab ke (reject hote hain); top-up theek."""
+            def make(self, kind):
+                q = super().make(kind)
+                if kind == "SHORT" and "Do NOT repeat" not in self.current_ask:
+                    q["answer"] = ""
+                return q
+
+            def __call__(self, block, ask, system=None):
+                self.current_ask = ask
+                return super().__call__(block, ask, system)
+        job = self.run_job(self.job(counts=(0, 4, 0), chapters=(0,)), BadFirst())
+        self.assertEqual(job.status, GenerationJob.DONE, job.message)
+        self.assertEqual(self.counts(job)["SHORT"], 4)
 
     def test_gives_up_after_two_topups_and_reports(self):
         class Short(FakeAI):

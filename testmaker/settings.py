@@ -131,7 +131,7 @@ ONLINE_TESTS_ENABLED = os.environ.get("ONLINE_TESTS_ENABLED", "0").strip().lower
 PAGES_PER_CHUNK = int(os.environ.get("PAGES_PER_CHUNK", "5"))
 AI_CALL_DELAY = float(os.environ.get("AI_CALL_DELAY", "2"))          # do AI calls ke darmiyan sleep (seconds)
 AI_MAX_RETRIES = int(os.environ.get("AI_MAX_RETRIES", "3"))          # har call ki koshishen
-AI_TOPUP_CALLS = int(os.environ.get("AI_TOPUP_CALLS", "2"))          # kami poori karne ki ziyada se ziyada calls
+AI_TOPUP_CALLS = int(os.environ.get("AI_TOPUP_CALLS", "5"))          # kami poori karne ki ziyada se ziyada calls (har chapter, phir baqi chapters se)
 JOB_TIMEOUT_MINUTES = int(os.environ.get("JOB_TIMEOUT_MINUTES", "30"))
 
 # --- Background worker (Celery + Redis) ---

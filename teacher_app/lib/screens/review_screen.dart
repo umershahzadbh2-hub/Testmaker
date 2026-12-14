@@ -8,7 +8,6 @@ import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'paper_form.dart';
-import 'question_edit_sheet.dart';
 
 /// Review: sawal dekho, theek karo, naya banwao, approve karo. Bina approve sawal paper mein nahi aate.
 /// Job ke sawal (jobId) ya kitab ke apne sawal (bookId). Swipe: right = approve, left = hatao (undo ke sath).
@@ -293,39 +292,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
   }
 
-  // ------------------------------------------------------------ edit
-  Future<void> _edit(Question q) {
-    return showQuestionEditor(
-      context,
-      question: q,
-      showApprove: !q.approved,
-      onSubmit: (body) async {
-        try {
-          final r = await _api.put('questions/${q.id}/', body: body);
-          _changed = true;
-          final fresh = Question.fromJson(Map<String, dynamic>.from(r['question'] as Map));
-          if (mounted) {
-            setState(() {
-              final i = _items.indexWhere((x) => x.id == q.id);
-              if (!q.approved && fresh.approved) {
-                _nPending = (_nPending - 1).clamp(0, 1 << 30);
-                _nApproved += 1;
-                _approvedMarks += fresh.marks;
-                if (i >= 0 && _status == 'pending') _items.removeAt(i);
-                return;
-              }
-              if (q.approved) _approvedMarks += fresh.marks - q.marks;
-              if (i >= 0) _items[i] = fresh;
-            });
-          }
-          return null;
-        } catch (e) {
-          return errText(e);
-        }
-      },
-    );
-  }
-
   // ------------------------------------------------------------ bulk
   Future<void> _approveSelected() async {
     final picks = _items.where((q) => _sel.contains(q.id) && !q.approved && q.canEdit).toList();
@@ -497,11 +463,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
                             label: const Text('Approve'),
                             style: TextButton.styleFrom(foregroundColor: AppColors.ok),
                           ),
-                        TextButton.icon(
-                          onPressed: busy ? null : () => _edit(q),
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: const Text('Edit'),
-                        ),
                         TextButton.icon(
                           onPressed: busy ? null : () => _regenerate(q),
                           icon: const Icon(Icons.auto_awesome_outlined, size: 18),

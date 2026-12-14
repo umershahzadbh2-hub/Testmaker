@@ -48,3 +48,25 @@ class QuickApiTests(JobBase):
                           (self.job(params={"quick": True}, status=GenerationJob.RUNNING), 409)):
             r = self.client.post(reverse("api_teacher_quick_finish", args=[job.pk]), **auth(self.a))
             self.assertEqual(r.status_code, code, r.content)
+
+
+class WizardMakePaperTests(JobBase):
+    """App ka Paper wizard: generate + make_paper, phir quick-finish se ek tap mein paper."""
+
+    def test_make_paper_flag_enables_finish(self):
+        body = {"n_mcq": 2, "marks_mcq": 1, "n_short": 0, "n_long": 0, "scope": "whole", "make_paper": True}
+        with mock.patch(START, return_value=True):
+            r = self.client.post(reverse("api_teacher_generate", args=[self.book.pk]), data=json.dumps(body),
+                                 content_type="application/json", **auth(self.a))
+        self.assertEqual(r.status_code, 201, r.content)
+        job = r.json()["job"]
+        self.assertTrue(job["quick"])
+        self.assertTrue(job["params"].get("make_paper"))
+
+    def test_plain_generate_is_not_finishable(self):
+        body = {"n_mcq": 2, "marks_mcq": 1, "n_short": 0, "n_long": 0, "scope": "whole"}
+        with mock.patch(START, return_value=True):
+            r = self.client.post(reverse("api_teacher_generate", args=[self.book.pk]), data=json.dumps(body),
+                                 content_type="application/json", **auth(self.a))
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertFalse(r.json()["job"]["quick"])

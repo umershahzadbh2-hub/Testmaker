@@ -11,22 +11,34 @@ from . import errors, aiusage
 
 log = logging.getLogger(__name__)
 
-SYSTEM = """You are an expert exam-paper setter. You write questions ONLY from the book content you are given.
-Rules:
+SYSTEM = """You are an expert exam-paper setter for school teachers. You write questions ONLY from the book content you are given.
+A teacher will print these questions in an exam without editing them, so every question must be correct, clear and fair.
+
+Grounding:
 - Never use outside knowledge; every question and answer must be supported by the given pages.
-- MCQs: exactly 4 options (A-D), exactly one correct, plausible distractors, spread correct letters across A-D.
-- SHORT questions: a clear question plus a concise model answer taken from the text.
+- For every question, copy a short VERBATIM quote (5-25 words, exactly as written in the pages) that proves the answer into "evidence".
+- If you cannot find a quote that proves the answer, do not write that question.
+- Skip trivia: page numbers, publisher info, table-of-contents entries, author biographies, exercise instructions.
+
+Quality (check each question silently before you write it):
+- The question must make complete sense on its own on an exam paper. Never refer to "the text", "the passage above", "page 12", "the figure/diagram/picture" or any item the student cannot see.
+- Test understanding, not only memory: mix recall, understanding and application, as the difficulty asks.
+- Use clear, simple wording suited to school students. One idea per question. No trick questions, no double negatives.
+- Every question must be different from the others; do not repeat or rephrase the same idea.
+- MCQs: exactly 4 options (A-D), exactly one clearly correct and the other three clearly wrong but plausible.
+  Options must be similar in length and style, must not repeat each other, and must not hint at the answer.
+  Never use "All of the above", "None of the above" or "Both A and B". Spread the correct letter across A-D.
+- SHORT questions: a clear question plus a concise model answer (1-3 sentences) taken from the text.
 - LONG questions: an essay / explanation / describe-in-detail question. The "answer" is a model answer written as
   short key points (a numbered list inside one string) that a teacher can mark against.
 - Create exactly the number of questions of each type that the user asks for. Never add extra questions.
-- Every question must be different from the others; do not repeat the same idea.
-- Skip trivia like page numbers, publisher info, or table-of-contents entries.
 - Do not write marks; the teacher decides marks.
+- Spelling, grammar and script must be correct. Write Urdu in proper Urdu script and English in proper English.
 - Reply with ONE JSON object and nothing else, in this shape:
 {"questions":[
- {"type":"MCQ","text":"...","options":{"A":"...","B":"...","C":"...","D":"..."},"correct":"A","difficulty":"E|M|H"},
- {"type":"SHORT","text":"...","answer":"...","difficulty":"E|M|H"},
- {"type":"LONG","text":"...","answer":"1) ... 2) ... 3) ...","difficulty":"E|M|H"}]}"""
+ {"type":"MCQ","text":"...","options":{"A":"...","B":"...","C":"...","D":"..."},"correct":"A","evidence":"...","difficulty":"E|M|H"},
+ {"type":"SHORT","text":"...","answer":"...","evidence":"...","difficulty":"E|M|H"},
+ {"type":"LONG","text":"...","answer":"1) ... 2) ... 3) ...","evidence":"...","difficulty":"E|M|H"}]}"""
 
 LANG = {"same": "Write the questions in the same language and script as the book.",
         "urdu": "Write the questions in Urdu (Urdu script).",
@@ -76,7 +88,7 @@ def _call_anthropic(block, ask, system=None):
     part = ({"type": "text", "text": data} if kind == "text" else
             {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": data}})
     msg = client.messages.create(
-        model=settings.ANTHROPIC_MODEL, max_tokens=8000, system=system or SYSTEM,
+        model=settings.ANTHROPIC_MODEL, max_tokens=8000, temperature=0.3, system=system or SYSTEM,
         messages=[{"role": "user", "content": [part, {"type": "text", "text": ask}]}])
     u = getattr(msg, "usage", None)
     aiusage.record("anthropic", settings.ANTHROPIC_MODEL, getattr(u, "input_tokens", 0), getattr(u, "output_tokens", 0))
@@ -173,7 +185,7 @@ def _call_gemini(block, ask, system=None, key=None, own_key=False):
     body = {
         "systemInstruction": {"parts": [{"text": system or SYSTEM}]},
         "contents": [{"role": "user", "parts": [part, {"text": ask}]}],
-        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 8000, "temperature": 0.4},
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 8000, "temperature": 0.2},
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent"
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers={
@@ -246,15 +258,44 @@ def parse_questions(raw):
     return data
 
 
-def normalize_question(q):
-    """AI ka ek item -> hamara dict, ya None agar sawal kaam ka na ho (kharab MCQ, khali text)."""
+# Jin sawalon ka matlab sirf kitab ya page dekh kar samajh aata hai, woh paper mein kaam nahi aate.
+_BAD_REF = re.compile(
+    r"\b(?:on|in|at|see|from)\s+(?:the\s+)?pages?\s*\d+|\bpages?\s*(?:no\.?|number)?\s*\d+\b|\bpp?\.\s*\d+"
+    r"|\baccording to (?:the )?(?:given |above |following )?(?:passage|text|paragraph|extract)\b"
+    r"|\b(?:the )?(?:above|given|following) (?:passage|paragraph|extract|text)\b"
+    r"|\b(?:figure|fig\.?|diagram|picture|image|graph|chart|map)\s*(?:no\.?\s*)?\d+\b"
+    r"|\bas shown in (?:the )?(?:figure|diagram|picture|image|graph|chart|map)\b"
+    r"|صفحہ\s*(?:نمبر)?\s*[\d۰-۹]+|مذکورہ (?:بالا )?(?:عبارت|پیراگراف)|دی گئی عبارت", re.I)
+# Options jo doosre options par depend karte hain (shuffle par ghalat ho jate hain).
+_BAD_OPTION = re.compile(
+    r"\b(?:all|none|both)\s+of\s+(?:the\s+)?(?:above|these)\b|\b(?:all|none)\s+(?:the\s+)?above\b"
+    r"|\bboth\s+[a-d]\s*(?:and|&)\s*[a-d]\b|\b[a-d]\s+and\s+[a-d]\s+both\b|\babove\s+all\b"
+    r"|ان میں سے کوئی نہیں|مندرجہ بالا (?:سب|تمام)|مذکورہ بالا (?:سب|تمام)|سب درست|تمام درست|اوپر کے (?:سب|تمام)", re.I)
+
+MIN_TEXT = 8            # is se chhota sawal adhoora hota hai
+MIN_ANSWER = {"SHORT": 8, "LONG": 20}      # jawab/key points khali ya ek lafz ka nahi hona chahiye
+MAX_OPTION = 300        # Question.option_* ki had; us se lamba option katne se kharab ho jata
+
+
+def _grounded(evidence, source):
+    """AI ka diya hua 'evidence' jumla waqai in pages mein hai? Lafz ginte hain (kharabi-e-text se bachne ke liye narm jaanch)."""
+    toks = re.findall(r"\w+", evidence.lower())
+    if len(toks) < 3:
+        return True                          # itna chhota ke parkha nahi ja sakta
+    have = set(re.findall(r"\w+", source.lower()))
+    return sum(t in have for t in toks) / len(toks) >= 0.6
+
+
+def normalize_question(q, source=None):
+    """AI ka ek item -> hamara dict, ya None agar sawal kaam ka na ho (kharab MCQ, khali text, adhoora, page ka hawala).
+    source: in pages ka text (ho to evidence jumla us mein dhoondha jata hai; jhoota/banaya hua evidence reject)."""
     if not isinstance(q, dict):
         return None
     qtype = str(q.get("type", "")).strip().upper()
     if qtype not in TYPES:
         return None
     text = str(q.get("text", "")).strip()
-    if not text:
+    if len(text) < MIN_TEXT or _BAD_REF.search(text):
         return None
     opts, correct = {}, ""
     if qtype == "MCQ":
@@ -270,11 +311,21 @@ def normalize_question(q):
             return None
         if len({v.lower() for v in opts.values()}) != 4:      # ek jaise options
             return None
+        if any(len(v) > MAX_OPTION or _BAD_OPTION.search(v) or _BAD_REF.search(v) for v in opts.values()):
+            return None
+        if any(_norm_text(v) == _norm_text(text) for v in opts.values()):    # option hi sawal ho
+            return None
     else:
         opts, correct = {}, ""
+    answer = str(q.get("answer", "") or "").strip()
+    if qtype in MIN_ANSWER and len(answer) < MIN_ANSWER[qtype]:      # teacher ko marking ke liye jawab chahiye
+        return None
+    evidence = str(q.get("evidence", "") or "").strip()
+    if source and evidence and not _grounded(evidence, source):      # kitab mein hai hi nahi
+        return None
     diff = str(q.get("difficulty", "")).strip().upper()[:1]
     return {"qtype": qtype, "text": text, "options": opts, "correct": correct,
-            "answer": str(q.get("answer", "") or "").strip(),
+            "answer": answer,
             "difficulty": diff if diff in ("E", "M", "H") else "M"}
 
 
@@ -558,11 +609,12 @@ def _regenerate_question(q):
     need = dict.fromkeys(TYPES, 0)
     need[q.qtype] = 1
     block = _content_block(reader, s, e)
+    source = block[1] if block[0] == "text" else None
     ask = _make_ask(need, s, e, q.chapter.title if q.chapter_id else "",
                     params.get("language", "same"), params.get("difficulty", "mixed"), avoid=avoid)
     for _ in range(2):
         for raw in _call_with_retry(block, ask, pause=False):
-            n = normalize_question(raw)
+            n = normalize_question(raw, source)
             if n and n["qtype"] == q.qtype and not is_duplicate(n["text"], seen):
                 o = n["options"]
                 q.text, q.correct, q.answer_note, q.difficulty = n["text"], n["correct"], n["answer"], n["difficulty"]
@@ -660,13 +712,13 @@ def _run(job, Question, Chapter):
     chapter_objs = {c.pk: c for c in Chapter.objects.filter(book=job.book)}
     done = 0
 
-    def save(items, ri, s, e, need):
+    def save(items, ri, s, e, need, source=None):
         """Naye sawal dedupe/validate karke save karo; har type ke sirf 'need' tak. Return kitne save hue."""
         r = ranges[ri]
         got = dict.fromkeys(TYPES, 0)
         rows = []
         for raw in items:
-            q = normalize_question(raw)
+            q = normalize_question(raw, source)
             if not q or got[q["qtype"]] >= need.get(q["qtype"], 0):
                 continue
             if is_duplicate(q["text"], seen):
@@ -696,13 +748,22 @@ def _run(job, Question, Chapter):
         block = _content_block(reader, t["start"], t["end"])
         items = _ai_questions(job.pk, block,
                               _make_ask(t["need"], t["start"], t["end"], r["title"], language, difficulty))
-        save(items, t["ri"], t["start"], t["end"], t["need"])
+        save(items, t["ri"], t["start"], t["end"], t["need"], block[1] if block[0] == "text" else None)
         done += 1
         _upd(job.pk, done_steps=done)
 
     def shortage(ri):
         cid = ranges[ri].get("chapter_id")
         return {t: max(0, targets[ri][t] - have.get((cid, t), 0)) for t in TYPES}
+
+    def spare(n):
+        """Reject hone wale sawalon ki bharpai: thode ziyada maangte hain; save sirf zaroorat tak hota hai."""
+        return n + min(5, max(1, (n + 1) // 2)) if n else 0
+
+    keys = {r.get("chapter_id") for r in ranges}
+
+    def total_lacking():
+        return {t: max(0, int(counts.get(t, 0) or 0) - sum(have.get((k, t), 0) for k in keys)) for t in TYPES}
 
     # kami poori karna: har chapter ke liye ziyada se ziyada AI_TOPUP_CALLS calls
     for ri, r in enumerate(ranges):
@@ -715,16 +776,36 @@ def _run(job, Question, Chapter):
             total_steps += 1
             _upd(job.pk, total_steps=total_steps, message=f"{r['title']}: kami poori kar raha hoon...")
             block = _content_block(reader, s, e)
-            items = _ai_questions(job.pk, block, _make_ask(need, s, e, r["title"], language, difficulty,
-                                                           avoid=texts_by_ri.get(ri, [])))
-            save(items, ri, s, e, need)
+            items = _ai_questions(job.pk, block, _make_ask({t: spare(n) for t, n in need.items()}, s, e, r["title"],
+                                                           language, difficulty, avoid=texts_by_ri.get(ri, [])))
+            save(items, ri, s, e, need, block[1] if block[0] == "text" else None)
+            done += 1
+            _upd(job.pk, done_steps=done)
+
+    # Phir bhi kami ho (kisi chapter se kam sawal nikle): baqi chune hue chapters se poori karo, taake paper mukammal bane
+    if len(ranges) > 1:
+        order = sorted(range(len(ranges)), key=lambda i: -(ranges[i]["end"] - ranges[i]["start"]))
+        for attempt in range(settings.AI_TOPUP_CALLS):
+            need = total_lacking()
+            if not any(need.values()):
+                break
+            ri = order[attempt % len(order)]
+            r = ranges[ri]
+            chunks = list(_chunks(r["start"], r["end"], settings.PAGES_PER_CHUNK))
+            s, e = chunks[(attempt // len(order)) % len(chunks)]
+            total_steps += 1
+            _upd(job.pk, total_steps=total_steps, message="Baqi sawal doosre chapters se poore kar raha hoon...")
+            block = _content_block(reader, s, e)
+            items = _ai_questions(job.pk, block, _make_ask({t: spare(n) for t, n in need.items()}, s, e, r["title"],
+                                                           language, difficulty, avoid=texts_by_ri.get(ri, [])))
+            save(items, ri, s, e, need, block[1] if block[0] == "text" else None)
             done += 1
             _upd(job.pk, done_steps=done)
 
     # nateeja
-    made = sum(have.get((r.get("chapter_id"), t), 0) for r in ranges for t in TYPES)
+    made = sum(have.get((k, t), 0) for k in keys for t in TYPES)
     wanted = sum(int(counts.get(t, 0) or 0) for t in TYPES)
-    lacking = {t: sum(shortage(ri)[t] for ri in range(len(ranges))) for t in TYPES}
+    lacking = total_lacking()
     if made == 0:
         raise AIError("AI se koi sawal nahi ban saka. Dobara koshish karein ya chhota hissa chunein.")
     if sum(lacking.values()):

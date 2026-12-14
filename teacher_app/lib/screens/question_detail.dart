@@ -5,7 +5,6 @@ import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'question_form.dart';
 import 'question_view.dart';
 
 /// Bank ka ek sawal. Apna (admin: sab) ho to edit/approve/delete; doosre ka sirf dekhna.
@@ -55,18 +54,6 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
     }
   }
 
-  Future<void> _edit() async {
-    final fresh = await Navigator.of(context).push<Question>(MaterialPageRoute(
-        builder: (_) => QuestionFormScreen(initial: _q, subjects: widget.subjects)));
-    if (fresh != null && mounted) {
-      setState(() {
-        _q = fresh;
-        _changed = true;
-      });
-      _snack('Question saved.');
-    }
-  }
-
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -112,8 +99,6 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
                 Text('Created by: @${q.owner}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                 const SizedBox(height: 16),
                 if (q.canEdit) ...[
-                  FilledButton.icon(onPressed: _busy ? null : _edit, icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
-                  const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _toggleApprove,
                     icon: Icon(q.approved ? Icons.unpublished_outlined : Icons.check_circle_outline),

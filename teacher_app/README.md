@@ -24,6 +24,12 @@ python3 tool/patch_android.py ../build_app com.testmaker.teacher.app "Teacher Ap
 cd ../build_app && flutter build apk --release --dart-define=API_BASE=https://your-server
 ```
 
+## Paper wizard (naya paper, 3 aasan qadam)
+- Papers tab ka **New paper** seedha wizard kholta hai: **1) Book** (ek tap) -> **2) Chapters** (tick, "Select all") -> **3) Questions**: MCQ / Short / Long ki tadad aur har sawal ke marks, kul sawal aur kul marks neeche live. Presets (Monthly Test waghera), zaban aur mushkil "More options" mein.
+- Aakhir mein **Make paper**: server sawal banata hai (`books/<id>/generate/` + `make_paper`), Request screen par progress dikhta hai, phir **Make paper** ek tap se paper bana kar Paper edit khol deta hai.
+- Chapters na hon to poori kitab se sawal bante hain. **Teacher khud sawal nahi likh sakta**: sawal sirf AI se bante hain. App se "New question", sawal ka "Edit" aur "Build it yourself" hata diye gaye hain. Galat sawal par Approve / "Make new" (AI se naya) / Remove hi rehte hain.
+- Code: `lib/screens/paper_wizard.dart`.
+
 ## Phase T4 (Home, Subjects, Books)
 - Home: dashboard cards, chal rahe jobs, aaj ki baqi had, shortcuts (pull-to-refresh).
 - Books: subject chips, search, page by page list, kitab detail. Admin: Subjects sheet (add/delete), PDF upload (50 MB check, progress, rok dein, dobara koshish), kitab delete.

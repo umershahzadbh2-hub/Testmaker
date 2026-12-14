@@ -8,9 +8,7 @@ import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'question_detail.dart';
-import 'question_form.dart';
 import 'question_view.dart';
-import 'subjects_sheet.dart';
 
 /// Sawal tab: school ka shared question bank (dhoondhna, filter, khud sawal likhna).
 class BankTab extends StatefulWidget {
@@ -161,26 +159,6 @@ class _BankTabState extends State<BankTab> {
     }
   }
 
-  void _manageSubjects() {
-    showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const SubjectsSheet());
-  }
-
-  Future<void> _add() async {
-    if (_subjects.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(_s.isAdmin ? 'Create a subject first.' : 'The school admin has not created any subject yet.'),
-      ));
-      if (_s.isAdmin) _manageSubjects();
-      return;
-    }
-    final made = await Navigator.of(context).push<Question>(MaterialPageRoute(
-        builder: (_) => QuestionFormScreen(subjects: _subjects, defaultSubjectId: _sid)));
-    if (made != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Question saved to the bank.')));
-      _s.libraryChanged();
-    }
-  }
-
   Widget _menuChip(String label, String shown, List<List<String>> options, String current, ValueChanged<String> onPick) {
     final active = current.isNotEmpty;
     return PopupMenuButton<String>(
@@ -258,7 +236,7 @@ class _BankTabState extends State<BankTab> {
     return EmptyState(
       icon: Icons.quiz_outlined,
       title: 'The question bank is empty',
-      message: 'Generate AI questions from a book, or write your own.',
+      message: 'Make a paper from the Papers tab and the AI questions will appear here.',
       action: FilledButton(onPressed: _add, child: const Text('Write a new question')),
     );
   }
@@ -297,13 +275,6 @@ class _BankTabState extends State<BankTab> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
-        backgroundColor: AppColors.orange,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('New question'),
-      ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

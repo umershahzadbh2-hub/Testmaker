@@ -8,7 +8,7 @@ import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'paper_edit.dart';
-import 'paper_form.dart';
+import 'paper_wizard.dart';
 import 'question_view.dart';
 
 /// Papers tab: apne papers (admin: school ke sab), search, naya paper (khud ya AI ke sawalon se).
@@ -143,53 +143,10 @@ class _PapersTabState extends State<PapersTab> {
     if (mounted) _load();
   }
 
+  /// Seedha aasan wizard: Book -> Chapters -> Sawal aur marks.
   Future<void> _new() async {
-    final how = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.orange),
-              title: const Text('From AI questions'),
-              subtitle: const Text('A paper from approved questions after review'),
-              onTap: () => Navigator.pop(ctx, 'job'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_note_rounded, color: AppColors.navy),
-              title: const Text('Build it yourself'),
-              subtitle: const Text('Pick questions from the question bank'),
-              onTap: () => Navigator.pop(ctx, 'self'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || how == null) return;
-    if (how == 'self') {
-      if (_subjects.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_s.isAdmin ? 'Create a subject from the Books tab first.' : 'The school admin has not created any subject yet.'),
-        ));
-        return;
-      }
-      await Navigator.of(context).push<void>(MaterialPageRoute(
-          builder: (_) => PaperFormScreen(subjects: _subjects, defaultSubjectId: _sid)));
-    } else {
-      final job = await showModalBottomSheet<JobInfo>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => const _JobPickSheet(),
-      );
-      if (!mounted || job == null) return;
-      await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => PaperFormScreen(jobId: job.id, jobTitle: job.bookTitle)));
-    }
-    if (mounted) {
-      _s.libraryChanged();
-    }
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const PaperWizardScreen()));
+    if (mounted) _s.libraryChanged();
   }
 
   Widget _subjectChip() {
@@ -310,8 +267,9 @@ class _PapersTabState extends State<PapersTab> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: TextField(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                child: Row(children: [
+                  Expanded(child: TextField(
                   controller: _search,
                   onChanged: (v) {
                     setState(() {});
@@ -331,8 +289,8 @@ class _PapersTabState extends State<PapersTab> {
                               setState(() {});
                             },
                           ),
-                  ),
-                ),
+                  ))),
+                ]),
               ),
               if (_subjects.length > 1)
                 SizedBox(
@@ -347,96 +305,6 @@ class _PapersTabState extends State<PapersTab> {
               Expanded(child: _list()),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// AI ki mukammal jobs (jin ke sawal bane) mein se ek chunna.
-class _JobPickSheet extends StatefulWidget {
-  const _JobPickSheet();
-
-  @override
-  State<_JobPickSheet> createState() => _JobPickSheetState();
-}
-
-class _JobPickSheetState extends State<_JobPickSheet> {
-  bool _started = false;
-  bool _loading = true;
-  String? _error;
-  List<JobInfo> _jobs = [];
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_started) {
-      _started = true;
-      Future.microtask(_load);
-    }
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final r = await AppScope.of(context).api.get('jobs/');
-      final list = ((r['jobs'] as List?) ?? const []).map((e) => JobInfo.fromJson(Map<String, dynamic>.from(e as Map))).where((j) => j.canReview).toList();
-      if (!mounted) return;
-      setState(() {
-        _jobs = list;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = errText(e);
-        _loading = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    Widget body;
-    if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
-    } else if (_error != null) {
-      body = ErrorState(message: _error!, onRetry: _load);
-    } else if (_jobs.isEmpty) {
-      body = const EmptyState(
-        icon: Icons.auto_awesome_outlined,
-        title: 'No requests yet',
-        message: 'Pick a book from the Books tab and generate questions first.',
-      );
-    } else {
-      body = ListView(
-        shrinkWrap: true,
-        children: [
-          for (final j in _jobs)
-            ListTile(
-              leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.orange),
-              title: Text(j.bookTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${j.made} questions  |  ${jobStatusLabel(j.status)}'),
-              onTap: () => Navigator.pop(context, j),
-            ),
-        ],
-      );
-    }
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Align(alignment: Alignment.centerLeft, child: Text('Make a paper from which request?', style: Theme.of(context).textTheme.titleMedium)),
-            ),
-            Flexible(child: body),
-          ],
         ),
       ),
     );

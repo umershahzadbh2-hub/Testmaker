@@ -26,3 +26,16 @@ Kharcha call ke waqt ki qeemat se save hota hai, is liye qeemat badalne se puran
 - Retry hone wali calls alag alag likhi jati hain (har jawab ka kharcha hota hai).
 
 Tests: `python manage.py test quiz.tests_aiusage`
+
+
+## Sawal ki quality (teacher ko masla na ho)
+Teacher sawal khud nahi likhta, is liye server save karne se pehle har AI sawal ko jaanchta hai (`quiz/services.py`):
+- **Prompt**: sirf kitab ke pages se, mukammal (page/figure ka hawala nahi), saaf zaban, MCQ mein 4 alag options, "All of the above" nahi, har sawal ka model answer.
+- **Evidence**: AI har sawal ke saath kitab ka asal jumla (`evidence`) deta hai. Agar text-wale pages mein wo jumla nahi milta (60% se kam lafz) to sawal reject hota hai (banaya hua jawab).
+- **Reject**: adhoora sawal (8 harf se kam), page/figure/"passage" ka hawala, "All/None/Both of the above", 300 harf se lambe options, khali ya bohat chhota model answer.
+- **Paper mein kami nahi**: reject hone wale sawal ki jagah naye sawal khud bante hain.
+  1. Har chapter ke liye `AI_TOPUP_CALLS` (default 5) calls kami poori karti hain. Reject hone ka andaza rakh kar thode ziyada sawal maange jate hain, save sirf zaroorat tak hota hai.
+  2. Phir bhi kami rahe (kisi chapter se kam sawal nikle) to baqi chune hue chapters se wahi kami poori hoti hai (sab se bare chapter se shuru), taake tadad poori ho.
+  3. Phir bhi poori na ho to job ke message mein "Kami" likha aata hai. Scanned (image) pages mein evidence ki jaanch nahi hoti, baqi sab jaanch hoti hai.
+- Temperature kam rakhi gayi hai (Gemini 0.2, Anthropic 0.3) taake jawab kitab ke qareeb rahein.
+Teacher phir bhi Review mein approve / "Make new" / Remove karta hai.
