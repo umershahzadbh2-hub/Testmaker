@@ -1,11 +1,12 @@
-{% extends "base.html" %}{% block content %}
-<div class="card" style="text-align:center">
+{% extends "base.html" %}{% block title %}Result{% endblock %}{% block content %}
+<div class="card score">
 <h1>{{ a.student_name }}</h1>
-<div class="stat"><b>{{ a.score|floatformat:0 }} / {{ a.total|floatformat:0 }}</b>{{ a.percent }}%</div>
-<p class="mut">Sirf MCQs auto-check hote hain. Short answers teacher check karega.</p></div>
-{% for ans in answers %}<div class="card"><b>{{ ans.question.text|linebreaksbr }}</b>
+<div class="big">{{ a.score|floatformat:0 }} / {{ a.total|floatformat:0 }}</div><span class="pct">{{ a.percent }}%</span>
+<p class="mut" style="margin-top:12px">Sirf MCQs auto-check hote hain. Short answers teacher check karega.</p></div>
+{% for ans in answers %}<div class="card q"><div class="qh"><span class="qn">{{ forloop.counter }}</span><div class="qt">{{ ans.question.text|linebreaksbr }}</div></div>
+<div class="body">
 {% if ans.question.qtype == 'MCQ' %}
-<p>Aapka jawab: <span class="{% if ans.is_correct %}good{% else %}wrong{% endif %}">{{ ans.choice|default:"—" }}</span>
-{% if not ans.is_correct %} · Sahi jawab: <span class="good">{{ ans.question.correct }}</span>{% endif %}</p>
-{% else %}<p class="mut">Aapka jawab: {{ ans.text|default:"—" }}</p>{% endif %}</div>{% endfor %}
+<p style="margin:0">Aapka jawab: <b class="{% if ans.is_correct %}good{% else %}wrong{% endif %}">{{ ans.choice|default:"—" }}</b>
+{% if not ans.is_correct %} · Sahi jawab: <b class="good">{{ ans.question.correct }}</b>{% endif %}</p>
+{% else %}<p class="mut" style="margin:0">Aapka jawab: {{ ans.text|default:"—" }}</p>{% endif %}</div></div>{% endfor %}
 {% endblock %}

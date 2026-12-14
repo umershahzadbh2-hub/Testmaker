@@ -1,17 +1,19 @@
-{% extends "base.html" %}{% block content %}
-<div class="card" style="position:sticky;top:0;z-index:5;display:flex;justify-content:space-between">
-<b>{{ paper.title }}</b><b id="timer">--:--</b></div>
+{% extends "base.html" %}{% block title %}{{ paper.title }}{% endblock %}{% block content %}
+<div class="card examhead">
+<b>{{ paper.title }}</b><span id="timer" class="timer" role="timer" aria-live="off">--:--</span></div>
 <form method="post" id="f">{% csrf_token %}
 {% for q in questions %}
-<div class="card"><b>{{ forloop.counter }}. {{ q.text|linebreaksbr }}</b> <span class="mut">({{ q.marks }})</span>
+<div class="card q"><div class="qh"><span class="qn">{{ forloop.counter }}</span><div class="qt">{{ q.text|linebreaksbr }}</div><span class="mut qm">({{ q.marks }})</span></div>
+<div class="body">
 {% if q.qtype == 'MCQ' %}{% for k,v in q.options %}
-<label class="opt"><input type="radio" name="q{{ q.id }}" value="{{ k }}"> {{ k }}. {{ v }}</label>{% endfor %}
+<label class="opt"><input type="radio" name="q{{ q.id }}" value="{{ k }}"> <span>{{ k }}. {{ v }}</span></label>{% endfor %}
 {% else %}<textarea name="t{{ q.id }}" rows="4" placeholder="Apna jawab likhein"></textarea>{% endif %}
-</div>{% endfor %}
-<button class="btn" onclick="return confirm('Test submit karna hai?')">Submit</button>
+</div></div>{% endfor %}
+<button class="btn" style="padding:10px 26px" onclick="return confirm('Test submit karna hai?')">Submit</button>
 </form>
 <script>
 let left={{ a.seconds_left }};const el=document.getElementById('timer');
 function tick(){const m=String(Math.floor(left/60)).padStart(2,'0'),s=String(left%60).padStart(2,'0');el.textContent=m+':'+s;
+el.classList.toggle('low',left<=60);
 if(left<=0){document.getElementById('f').submit();return}left--;setTimeout(tick,1000)}tick();
 </script>{% endblock %}

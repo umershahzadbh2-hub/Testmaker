@@ -1,6 +1,7 @@
-{% extends "base.html" %}{% block content %}
-<div class="card" style="max-width:380px;margin:40px auto">
-<h1>Teacher Sign up</h1>
+{% extends "base.html" %}{% block title %}Sign up · Test Maker{% endblock %}{% block content %}
+<div class="card auth">
+<h1>Create your account</h1>
+<p class="mut sub">Apna school banayein aur kitab se paper banana shuru karein.</p>
 <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Account banayein</button></form>
-<p class="mut"><a href="{% url 'login' %}">Login par wapas</a></p>
+<p class="mut alt"><a href="{% url 'login' %}">Login par wapas</a></p>
 </div>{% endblock %}

@@ -1,26 +1,27 @@
-{% extends "base.html" %}{% block content %}
-<h1>Dashboard</h1>
-<div class="card"><h2>🚀 Yahan se shuru karein</h2>
-<ol style="padding-left:1.2em;margin:.4em 0">
-<li><b>Upload book</b> <span class="mut">(pehle ek subject banayein, phir kitab ka PDF)</span> &rarr; <a href="{% url 'book_list' %}">Books</a></li>
-<li><b>Check chapters</b> <span class="mut">(auto-detect karein ya khud theek karein)</span></li>
-<li><b>Generate questions</b> <span class="mut">(MCQ, short, long &rarr; review aur approve)</span></li>
-<li><b>Make paper and print</b> <span class="mut">(paper banayein, print ya PDF, phir award list)</span> &rarr; <a href="{% url 'paper_list' %}">Papers</a></li>
+{% extends "base.html" %}{% block title %}Dashboard · Test Maker{% endblock %}{% block content %}
+<div class="pagehead">
+<div><h1>Dashboard</h1><p class="mut">Aap ki library, sawal aur papers ek nazar mein.</p></div>
+<div class="act"><a class="btn sec" href="{% url 'question_add' %}">+ Question</a><a class="btn" href="{% url 'paper_create' %}">+ Paper</a></div>
+</div>
+
+<div class="card stats">
+<div class="cell"><b>{{ n_books }}</b><span>Books</span></div>
+<div class="cell"><b>{{ n_chapters }}</b><span>Chapters</span></div>
+<div class="cell"><b>{{ n_q }}</b><span>Questions</span><small>{{ n_approved }} approved · {{ n_pending }} pending</small></div>
+<div class="cell"><b>{{ n_p }}</b><span>Papers</span></div>
+{% if online_tests_enabled %}<div class="cell"><b>{{ n_a }}</b><span>Online attempts</span></div>{% endif %}
+</div>
+
+<div class="card"><h2>Yahan se shuru karein</h2>
+<ol class="steps">
+<li><div><b>Upload book</b><div class="mut">Pehle ek subject banayein, phir kitab ka PDF.</div></div><a class="btn sec go" href="{% url 'book_list' %}">Books</a></li>
+<li><div><b>Check chapters</b><div class="mut">Auto-detect karein ya khud theek karein.</div></div></li>
+<li><div><b>Generate questions</b><div class="mut">MCQ, short, long. Phir review aur approve.</div></div></li>
+<li><div><b>Make paper and print</b><div class="mut">Paper banayein, print ya PDF, phir award list.</div></div><a class="btn sec go" href="{% url 'paper_list' %}">Papers</a></li>
 </ol>
-<a class="btn" href="{% url 'book_list' %}">📚 Books kholein</a>
 </div>
-<div class="grid">
-<div class="card stat"><b>{{ n_books }}</b>Books</div>
-<div class="card stat"><b>{{ n_chapters }}</b>Chapters</div>
-<div class="card stat"><b>{{ n_q }}</b>Questions<span class="mut" style="display:block;font-size:.8rem">{{ n_approved }} approved · {{ n_pending }} pending</span></div>
-<div class="card stat"><b>{{ n_p }}</b>Papers</div>
-{% if online_tests_enabled %}<div class="card stat"><b>{{ n_a }}</b>Online attempts</div>{% endif %}
-</div>
-<div class="card">
-<a class="btn" href="{% url 'question_add' %}">+ Question</a>
-<a class="btn" href="{% url 'paper_create' %}">+ Paper</a>
-</div>
-<div class="card"><h2>Recent papers</h2>
-{% for p in recent %}<p><a href="{% url 'paper_detail' p.pk %}">{{ p.title }}</a> <span class="mut">· {{ p.subject }}</span></p>
-{% empty %}<p class="mut">Abhi koi paper nahi. Upar ke 4 steps se shuru karein.</p>{% endfor %}
+
+<div class="card rows"><div class="row" style="background:transparent"><h2 style="margin:0">Recent papers</h2></div>
+{% for p in recent %}<div class="row"><div><div class="t"><a href="{% url 'paper_detail' p.pk %}">{{ p.title }}</a></div><div class="s">{{ p.subject }}</div></div></div>
+{% empty %}<div class="empty">Abhi koi paper nahi. Upar ke 4 steps se shuru karein.</div>{% endfor %}
 </div>{% endblock %}
