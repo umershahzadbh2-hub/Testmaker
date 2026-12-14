@@ -111,6 +111,10 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 MAX_UPLOAD_PDF_MB = float(os.environ.get("MAX_UPLOAD_PDF_MB", "50"))        # kitab ki PDF ki had
 MAX_IMPORT_MB = float(os.environ.get("MAX_IMPORT_MB", "5"))                # question bank import file ki had
+# Referral (Step 20): naya school pehli payment kare to bulane wale ko itne din free (0 = referral reward band)
+REFERRAL_REWARD_DAYS = int(os.environ.get("REFERRAL_REWARD_DAYS", "30"))
+# Ek school zyada se zyada kitne reward le sakta hai (0 = bila had); galat istemal se bachao
+REFERRAL_MAX_REWARDS = int(os.environ.get("REFERRAL_MAX_REWARDS", "12"))
 MAX_JOBS_PER_DAY = int(os.environ.get("MAX_JOBS_PER_DAY", "20"))            # har user roz kitne generation jobs (0 = bila had)
 DATA_UPLOAD_MAX_MEMORY_SIZE = int((MAX_UPLOAD_PDF_MB + 10) * 1024 * 1024)
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
@@ -128,6 +132,8 @@ SCAN_ORPHAN_HOURS = int(os.environ.get("SCAN_ORPHAN_HOURS", "24"))
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 PDF_URDU_FONT = os.environ.get("PDF_URDU_FONT", "")
+# Math/science symbols (Greek, root, arrows) ke liye Unicode font. Khali ho to assets/math/DejaVuSans.ttf istemal hota hai.
+PDF_MATH_FONT = os.environ.get("PDF_MATH_FONT", "")
 MAX_QUESTIONS_PER_JOB = int(os.environ.get("MAX_QUESTIONS_PER_JOB", "200"))   # ek dafa me kul sawal
 
 # Online student test (/t/... aur /a/...). Default band: teacher paper print karke khud marking karta hai.
@@ -179,6 +185,21 @@ TEACHER_APP_UPDATE_MESSAGE = os.environ.get("TEACHER_APP_UPDATE_MESSAGE", "")
 TEACHER_SUPPORT_TEXT = os.environ.get("TEACHER_SUPPORT_TEXT", "")
 TEACHER_SUPPORT_PHONE = os.environ.get("TEACHER_SUPPORT_PHONE", "")
 TEACHER_SUPPORT_EMAIL = os.environ.get("TEACHER_SUPPORT_EMAIL", "")
+
+# --- Plan expiry ki yaad dehani (Step 21) ---
+# Plan khatam hone se itne din pehle (python manage.py send_expiry_reminders, roz chalta hai). 0 = yaad dehani band.
+REMINDER_DAYS = int(os.environ.get("REMINDER_DAYS", "7"))
+# Website ka pura address (jaise https://tests.example.com): email mein "Renew" link ke liye (cron mein request nahi hoti)
+SITE_URL = os.environ.get("SITE_URL", "").strip().rstrip("/")
+# Email: EMAIL_HOST na ho to email sirf console/log mein likhi jati hai (bheji nahi jati); in-app aur push phir bhi jate hain.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1").strip().lower() in ("1", "true", "yes", "on")
+EMAIL_BACKEND = ("django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
+                 else "django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or "noreply@localhost"
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")     # global/default key (jis school ki apni key na ho)
 # Schools ki apni Gemini keys DB mein is key se encrypt hoti hain (na ho to SECRET_KEY use hoti hai). Ek dafa likh kar mehfooz rakhein.

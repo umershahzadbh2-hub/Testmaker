@@ -8,6 +8,7 @@ import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'question_detail.dart';
+import 'past_paper.dart';
 import 'question_view.dart';
 
 /// Sawal tab: school ka shared question bank (dhoondhna, filter).
@@ -176,10 +177,31 @@ class _BankTabState extends State<BankTab> {
     });
   }
 
-  void _selectAll() => setState(() {
-        final ids = _items.where((q) => q.canEdit).map((q) => q.id).toSet();
-        _sel.containsAll(ids) ? _sel.clear() : _sel.addAll(ids);
-      });
+  /// Sab sawal (sirf pehle 20 nahi): baqi pages pehle load hote hain, phir sab chune jate hain.
+  Future<void> _selectAll() async {
+    if (_bulkBusy) return;
+    final req = _req;
+    setState(() => _bulkBusy = true);
+    while (mounted && req == _req && _page < _pages && !_offline) {
+      while (_loadingMore && mounted) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      if (_page >= _pages) break;
+      final before = _page;
+      await _loadMore();
+      if (_page == before) break; // net ya server ka masla: jitne load hue utne hi chunein
+    }
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      final ids = _items.where((q) => q.canEdit).map((q) => q.id).toSet();
+      _sel.containsAll(ids) ? _sel.clear() : _sel.addAll(ids);
+    });
+    if (_page < _pages) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Not all questions could be loaded. Check your internet and try again.')));
+    }
+  }
 
   Future<void> _bulk({required bool reject}) async {
     final picks = _items.where((q) => _sel.contains(q.id) && q.canEdit && (reject || !q.approved)).toList();
@@ -241,7 +263,7 @@ class _BankTabState extends State<BankTab> {
       children: [
         IconButton(icon: const Icon(Icons.close), onPressed: _bulkBusy ? null : _stopSelecting),
         Expanded(child: Text('${_sel.length} selected', style: const TextStyle(fontWeight: FontWeight.w700))),
-        TextButton(onPressed: _bulkBusy ? null : _selectAll, child: const Text('Select all')),
+        TextButton(onPressed: _bulkBusy ? null : _selectAll, child: Text(_bulkBusy ? 'Loading...' : 'Select all ($_total)')),
         const SizedBox(width: 8),
       ],
     );
@@ -403,7 +425,8 @@ class _BankTabState extends State<BankTab> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: TextField(
+                child: Row(children: [
+                  Expanded(child: TextField(
                   controller: _search,
                   onChanged: (v) {
                     setState(() {});
@@ -424,7 +447,13 @@ class _BankTabState extends State<BankTab> {
                             },
                           ),
                   ),
-                ),
+                )),
+                  IconButton(
+                    tooltip: 'Questions from a past paper',
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PastPaperScreen())),
+                  ),
+                ]),
               ),
               _filters(),
               if (_offline)

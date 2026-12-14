@@ -7,10 +7,10 @@ Fail hone ki surat mein file hatai nahi jati (transaction rollback ho to file me
 import logging
 
 from django.db import transaction
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from .models import Book, BookPage
+from .models import Book, BookPage, Subscription
 
 log = logging.getLogger(__name__)
 
@@ -35,3 +35,15 @@ def bookpage_deleted(sender, instance, **kwargs):
 @receiver(post_delete, sender=Book, dispatch_uid="quiz_book_files")
 def book_deleted(sender, instance, **kwargs):
     _remove_later(instance.file.storage, instance.file.name)
+
+
+@receiver(post_save, sender=Subscription, dispatch_uid="quiz_referral_reward")
+def subscription_saved(sender, instance, created, **kwargs):
+    """Naye school ki pehli asal payment par referral reward (Step 20). Payment ke sath hi, ek transaction mein."""
+    if not created:
+        return
+    from . import referral, reminders
+    if not instance.plan.is_free:
+        reminders.clear_notices(instance.school)       # naya paid plan/renew: purani yaad dehani ka banner hat jaye
+    if referral.is_real_payment(instance):
+        referral.reward_on_payment(instance)

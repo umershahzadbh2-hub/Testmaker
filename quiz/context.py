@@ -1,6 +1,7 @@
 from django.conf import settings
 
 from . import access
+from .models import Notification
 
 
 def teacher_profile(request):
@@ -11,4 +12,7 @@ def teacher_profile(request):
         prof = access.ensure_profile(u)
         ctx["profile"] = prof.school
         ctx["is_school_admin"] = prof.role == prof.ADMIN
+        if ctx["is_school_admin"]:
+            # plan khatam hone ki yaad dehani ka banner (Step 21)
+            ctx["school_notices"] = list(Notification.objects.filter(school=prof.school, read_at__isnull=True)[:3])
     return ctx

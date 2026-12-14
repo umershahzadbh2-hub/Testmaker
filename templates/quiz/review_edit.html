@@ -5,5 +5,6 @@
 {{ form.non_field_errors }}
 {% for f in form %}<div><label>{{ f.label }}</label>{{ f }}{{ f.errors }}</div>{% endfor %}
 {% if q.source_pages %}<p class="help">Kitab ke pages: {% if q.book_id %}<a href="{% url 'book_viewer' q.book_id %}?pages={{ q.source_pages }}" target="_blank">{{ q.source_pages }} (asal page dekhein)</a>{% else %}{{ q.source_pages }}{% endif %}</p>{% endif %}
+{% include "quiz/_mathbar.html" %}
 <p><button class="btn">Save</button> {% if not q.approved %}<button class="btn sec" name="save_approve">Save aur manzoor</button>{% endif %}</p>
 </form></div>{% endblock %}

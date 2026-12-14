@@ -16,6 +16,10 @@ FAQ = [
     ("Paper print kaise karein?",
      "Paper ke page par 'Print paper' dabayein, ya 'Download PDF' se PDF utar kar print karein. "
      "Jawabon ke liye 'Answer key' ya 'Key PDF' istemal karein."),
+    ("Formula, fraction ya chemistry ke sawal kaise likhein?",
+     "Sawal likhne ya theek karne ke page par 'Formula / symbols' ke button dabayein (x\u00b2, a/b, \u221a, H\u2082O, \u03c0 ...); "
+     "neeche preview mein wohi shakal dikhti hai jo print aur PDF mein aayegi. Haath se likhna ho to math $ $ ke andar: "
+     "$x^2 + 3x$, $frac{a}{b}$, $sqrt{x}$; chemistry: ce{H2O}, ce{2H2 + O2 -> 2H2O}. AI ke bane sawalon mein yeh khud hota hai."),
     ("Password bhool jayein to?",
      "Abhi password khud se reset nahi hota. Teacher apne school admin se kahein; admin naya aarzi password laga sakta hai. "
      "Login ke baad Teacher App mein Account se password badla ja sakta hai."),

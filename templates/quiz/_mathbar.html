@@ -1,0 +1,63 @@
+{# Math/science symbols ka toolbar + live preview. <form> ke ANDAR include karein. Madad: MATH_SYMBOLS.md #}
+<div id="mbar" class="card" style="margin-top:12px">
+<b>Formula / symbols</b> <span class="help">(jis box mein likh rahe hon, usi mein lagega)</span>
+<div style="margin:6px 0" id="mbtns">
+<button type="button" class="mb" data-w="x^{|}" title="Power (x²)">x²</button>
+<button type="button" class="mb" data-w="x_{|}" title="Neeche ka number (x₂)">x₂</button>
+<button type="button" class="mb" data-w="frac{|}{}" title="Fraction (a/b)">a⁄b</button>
+<button type="button" class="mb" data-w="sqrt{|}" title="Jazr (root)">√</button>
+<button type="button" class="mb" data-c="ce{|}" title="Chemistry: ce{H2O} ya ce{2H2 + O2 -> 2H2O}">H₂O</button>
+<button type="button" class="mb" data-i="×">×</button><button type="button" class="mb" data-i="÷">÷</button>
+<button type="button" class="mb" data-i="±">±</button><button type="button" class="mb" data-i="°">°</button>
+<button type="button" class="mb" data-i="≤">≤</button><button type="button" class="mb" data-i="≥">≥</button>
+<button type="button" class="mb" data-i="≠">≠</button><button type="button" class="mb" data-i="≈">≈</button>
+<button type="button" class="mb" data-i="→">→</button><button type="button" class="mb" data-i="⇌">⇌</button>
+<button type="button" class="mb" data-i="π">π</button><button type="button" class="mb" data-i="θ">θ</button>
+<button type="button" class="mb" data-i="α">α</button><button type="button" class="mb" data-i="β">β</button>
+<button type="button" class="mb" data-i="Δ">Δ</button><button type="button" class="mb" data-i="Ω">Ω</button>
+<button type="button" class="mb" data-i="∞">∞</button><button type="button" class="mb" data-i="∠">∠</button>
+</div>
+<div class="help">Preview (jo print mein aayega):</div>
+<div id="mprev" style="min-height:2em;padding:6px 8px;border:1px dashed var(--bd);border-radius:8px;line-height:1.8"></div>
+<details style="margin-top:8px"><summary class="help">Likhne ke misaalein</summary>
+<div class="help" style="line-height:1.9">
+Math <b>$ ... $</b> ke andar: <code>$x^2 + 3x$</code> · <code>$frac{a+b}{2}$</code> · <code>$sqrt{x+1}$</code> · <code>$pi r^2$</code> · <code>$a &lt;= b$</code> · <code>$3 times 4$</code><br>
+Chemistry: <code>ce{H2O}</code> · <code>ce{2H2 + O2 -&gt; 2H2O}</code> · <code>ce{Fe^3+}</code> · <code>ce{SO4^2-}</code><br>
+Dollar ($) ka asal nishan chahiye to <code>\$</code> likhein.</div></details>
+</div>
+<style>button.mb{padding:4px 10px;margin:2px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;min-width:36px}button.mb:active{background:var(--bd)}</style>
+<script>
+(function(){
+  var bar=document.getElementById('mbar'), form=bar.closest('form'), prev=document.getElementById('mprev'), cur=null, timer=null;
+  var tok=form.querySelector('[name=csrfmiddlewaretoken]');
+  function fields(){return form.querySelectorAll('textarea,input[type=text]');}
+  function isText(t){return t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&t.type==='text');}
+  form.addEventListener('focusin',function(e){if(isText(e.target)){cur=e.target;show();}});
+  form.addEventListener('input',function(e){if(e.target===cur)show();});
+  function show(){
+    if(!cur||!tok)return; clearTimeout(timer);
+    timer=setTimeout(function(){
+      var fd=new FormData(); fd.append('text',cur.value);
+      fetch("{% url 'math_preview' %}",{method:'POST',body:fd,headers:{'X-CSRFToken':tok.value},credentials:'same-origin'})
+        .then(function(r){return r.json();}).then(function(d){prev.innerHTML=d.html||'';}).catch(function(){});
+    },250);
+  }
+  function target(){return cur||fields()[0];}
+  function insert(txt){
+    var t=target(); if(!t)return; t.focus();
+    var a=t.selectionStart,b=t.selectionEnd,v=t.value,sel=v.slice(a,b),at=txt.indexOf('|'),out=txt,p;
+    if(at>=0){out=txt.slice(0,at)+sel+txt.slice(at+1);p=a+at+sel.length;}else{p=a+out.length;}
+    t.value=v.slice(0,a)+out+v.slice(b);
+    t.setSelectionRange(p,p);
+    t.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function inMath(t){var before=t.value.slice(0,t.selectionStart).replace(/\\\$/g,'');return ((before.match(/\$/g)||[]).length%2)===1;}
+  bar.addEventListener('click',function(e){
+    var b=e.target.closest('button.mb'); if(!b)return;
+    if(b.dataset.i){insert(b.dataset.i);return;}
+    if(b.dataset.c){insert(b.dataset.c);return;}
+    var t=target(); if(!t)return;
+    insert(inMath(t)?b.dataset.w:'$'+b.dataset.w+'$');
+  });
+})();
+</script>

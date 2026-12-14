@@ -87,6 +87,9 @@ jobs:
         run: |
           python manage.py check_scan_media || echo "::warning::Kuch scan pages gum hain (upar dekhein)"
           python manage.py cleanup_scan_drafts
+      - name: Plan expiry ki yaad dehani
+        continue-on-error: true         # email/push ka masla server rokay nahi; duplicate nahi jati
+        run: python manage.py send_expiry_reminders
       - name: Server chalao
         run: bash scripts/serve.sh
       - name: Aakhri backup

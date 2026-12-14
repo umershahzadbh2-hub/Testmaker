@@ -293,6 +293,8 @@ class School(models.Model):
     default_template = models.CharField(max_length=20, blank=True)
     # Is school ki apni Gemini key (encrypted). Khali ho to .env wali global GEMINI_API_KEY use hoti hai.
     gemini_key_enc = models.TextField(blank=True, editable=False)
+    # Referral (Step 20): is school ka apna code. Pehli baar zaroorat par khud ban jata hai (quiz/referral.py).
+    referral_code = models.CharField(max_length=12, unique=True, null=True, blank=True, editable=False)
     created = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -387,8 +389,9 @@ class Subscription(models.Model):
     """School ki plan subscription. Ek waqt mein ek chalti (active aur muddat baqi) subscription maani jati hai."""
     ACTIVE, EXPIRED, CANCELLED = "active", "expired", "cancelled"
     STATUS = [(ACTIVE, "Active"), (EXPIRED, "Expired"), (CANCELLED, "Cancelled")]
-    SRC_ADMIN, SRC_PAYMENT, SRC_TRIAL = "admin", "payment", "trial"
-    SOURCES = [(SRC_ADMIN, "Admin ne lagaya"), (SRC_PAYMENT, "Payment"), (SRC_TRIAL, "Trial")]
+    SRC_ADMIN, SRC_PAYMENT, SRC_TRIAL, SRC_REFERRAL = "admin", "payment", "trial", "referral"
+    SOURCES = [(SRC_ADMIN, "Admin ne lagaya"), (SRC_PAYMENT, "Payment"), (SRC_TRIAL, "Trial"),
+               (SRC_REFERRAL, "Referral reward")]
     school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="subscriptions")
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="subscriptions")
     status = models.CharField(max_length=10, choices=STATUS, default=ACTIVE)
@@ -398,6 +401,9 @@ class Subscription(models.Model):
     note = models.CharField(max_length=200, blank=True)
     amount_pkr = models.PositiveIntegerField("Wasool rakam (PKR)", default=0,
                                              help_text="Is subscription par asal mein kitni rakam mili (trial = 0). Revenue isi se banta hai.")
+    # Yaad dehani (Step 21): "reminder_sent" flag. Yahan wo expires likha jata hai jis ke liye yaad dehani ja chuki;
+    # muddat barh jaye (renew/referral) to expires badal jata hai aur agli baar nayi yaad dehani jati hai.
+    reminder_sent_for = models.DateTimeField(null=True, blank=True, editable=False)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -410,6 +416,46 @@ class Subscription(models.Model):
     def is_current(self):
         now = timezone.now()
         return self.status == self.ACTIVE and self.starts <= now and (self.expires is None or self.expires > now)
+
+
+class Referral(models.Model):
+    """Ek school ne doosre naye school ko bulaya (Step 20). Naya school pehli (asal) payment kare to
+    bulane wale school ko 1 mahina free milta hai. Ek naya school sirf ek hi referral se juda ho sakta hai."""
+    PENDING, REWARDED, SKIPPED = "pending", "rewarded", "skipped"
+    STATUS = [(PENDING, "Payment ka intezar"), (REWARDED, "Reward mil gaya"), (SKIPPED, "Reward nahi diya gaya")]
+    referrer = models.ForeignKey(School, on_delete=models.CASCADE, related_name="referrals_made")
+    referred = models.OneToOneField(School, on_delete=models.CASCADE, related_name="referral_received")
+    code = models.CharField(max_length=12)
+    status = models.CharField(max_length=10, choices=STATUS, default=PENDING, db_index=True)
+    reward_days = models.PositiveIntegerField(default=0)
+    note = models.CharField(max_length=200, blank=True)
+    signup_ip = models.GenericIPAddressField(null=True, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    rewarded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+
+    def __str__(self):
+        return f"{self.referrer} -> {self.referred} ({self.status})"
+
+
+class Notification(models.Model):
+    """App ke andar school admin ko dikhne wala paigham (Step 21: plan khatam hone ki yaad dehani)."""
+    PLAN_EXPIRY = "plan_expiry"
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=20, default=PLAN_EXPIRY, db_index=True)
+    title = models.CharField(max_length=120)
+    body = models.CharField(max_length=300, blank=True)
+    url = models.CharField(max_length=200, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+
+    def __str__(self):
+        return f"{self.school}: {self.title}"
 
 
 class AIUsage(models.Model):

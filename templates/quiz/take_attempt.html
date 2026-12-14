@@ -1,11 +1,11 @@
-{% extends "base.html" %}{% block helplink %}{% endblock %}{% block content %}
+{% extends "base.html" %}{% load mathfmt %}{% block helplink %}{% endblock %}{% block content %}
 <div class="card" style="position:sticky;top:0;z-index:5;display:flex;justify-content:space-between">
 <b>{{ paper.title }}</b><b id="timer">--:--</b></div>
 <form method="post" id="f">{% csrf_token %}
 {% for q in questions %}
-<div class="card"><b>{{ forloop.counter }}. {{ q.text|linebreaksbr }}</b> <span class="mut">({{ q.marks }})</span>
+<div class="card"><b>{{ forloop.counter }}. {{ q.text|math }}</b> <span class="mut">({{ q.marks }})</span>
 {% if q.qtype == 'MCQ' %}{% for k,v in q.options %}
-<label class="opt"><input type="radio" name="q{{ q.id }}" value="{{ k }}"> {{ k }}. {{ v }}</label>{% endfor %}
+<label class="opt"><input type="radio" name="q{{ q.id }}" value="{{ k }}"> {{ k }}. {{ v|math }}</label>{% endfor %}
 {% else %}<textarea name="t{{ q.id }}" rows="4" placeholder="Apna jawab likhein"></textarea>{% endif %}
 </div>{% endfor %}
 <button class="btn" onclick="return confirm('Test submit karna hai?')">Submit</button>

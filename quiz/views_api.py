@@ -53,11 +53,11 @@ from django.utils.text import slugify
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.csrf import csrf_exempt
 
-from . import errors, access, aiusage, billing, lastsettings, presets, qbank, qbank_io, quick, scans, services, teacher_push, library
+from . import errors, access, aiusage, billing, lastsettings, paper_lang, pastpaper, presets, qbank, qbank_io, quick, referral, scans, services, teacher_push, library
 from . import views as web            # _jobs_left aur LIST_PER_PAGE web ke saath ek hi rahein
-from .forms import (QuickPaperForm, BookForm, GenerateForm, PaperBuildForm, PaperEditForm, PaperForm, ProfileForm, QuestionForm,
+from .forms import (SignupForm, QuickPaperForm, BookForm, GenerateForm, PaperBuildForm, PaperEditForm, PaperForm, ProfileForm, QuestionForm,
                     ReviewEditForm, SubjectForm, TeacherForm)
-from .models import Book, BookPage, Chapter, GenerationJob, Profile, Question, TeacherPushToken
+from .models import Book, BookPage, Chapter, GenerationJob, Notification, Profile, Question, TeacherPushToken
 
 log = logging.getLogger(__name__)
 
@@ -344,10 +344,12 @@ def register(request):
     _throttle(request, "register")
     data = _data(request)
     password = str(data.get("password", ""))
-    form = UserCreationForm({
+    form = SignupForm({
         "username": str(data.get("username", "")).strip(),
         "password1": password,
         "password2": str(data.get("password2", password)),
+        "referral_code": str(data.get("referral_code", "")).strip()[:20],
+        "email": str(data.get("email", "")).strip()[:254],
     })
     if not form.is_valid():
         raise _form_error(form)
@@ -355,7 +357,11 @@ def register(request):
     with transaction.atomic():
         user = form.save()
         Profile.objects.get_or_create(user=user, defaults={"institute_name": school_name})
-        access.ensure_profile(user)          # School banta hai, yeh user uska admin
+        prof = access.ensure_profile(user)          # School banta hai, yeh user uska admin
+        try:
+            referral.attach(prof.school, form.cleaned_data.get("referral_code"), ip=web.client_ip(request))
+        except ValueError as e:                     # signup na rukay (code abhi hat gaya ho wagairah)
+            log.info("referral attach nahi hua: %s", e)
     return _token_reply(user, 201)
 
 
@@ -1424,6 +1430,38 @@ def question_import(request):
     return _ok(201 if report["imported"] else 200, **report)
 
 
+@teacher_api("POST")
+def past_paper_import(request):
+    """multipart: file (PDF ya photo), subject (id), dry_run=1 (sirf dikhao, kuch save nahi), skip_duplicates=1,
+    make_preset=1 (pattern se preset; sirf school admin), preset_name. Sawal manzoor nahi, review baqi mein jate hain."""
+    u = request.user
+    _throttle(request, "pastpaper", u.pk)
+    data = _data(request)
+    sid = _id_param(data.get("subject"), "Subject")
+    if not sid:
+        raise ApiError("Subject chunein.", 400, code="no_subject")
+    subject = access.subjects_for(u).filter(pk=sid).first()
+    if subject is None:
+        raise ApiError("Subject nahi mila.", 404)
+    key_msg = services.key_problem(access.school_of(u), u)
+    if key_msg:
+        raise ApiError(key_msg, 503, code="ai_error")
+    try:
+        report = pastpaper.run(
+            u, request.FILES.get("file"), subject, dry_run=_flag(data, "dry_run", True),
+            skip_duplicates=_flag(data, "skip_duplicates", True), make_preset=_flag(data, "make_preset", False),
+            preset_name=(data.get("preset_name") or "").strip())
+    except pastpaper.PastPaperError as e:
+        raise ApiError(e.message, e.status, code=e.code)
+    except services.AIError as e:
+        log.warning("api past paper failed: %s", services._scrub(e))
+        raise ApiError(f"Paper parha nahi ja saka: {services.explain(e, u)}", 502, code="ai_error")
+    except Exception:
+        log.exception("api past paper crashed")
+        raise ApiError("Paper parha nahi ja saka, dobara koshish karein.", 502, code="ai_error")
+    return _ok(201 if report["imported"] else 200, **report)
+
+
 # ================================================================ Phase T9: papers
 PAPER_LABELS = {"title": "Paper ka naam", "exam_name": "Exam ka naam", "subject": "Subject", "class_name": "Class",
                 "exam_date": "Tareekh", "instructions": "Hidayat", "duration_minutes": "Waqt (minute)"}
@@ -1763,8 +1801,8 @@ def paper_pdf(request, pk):
     return resp
 
 
-def _print_token(user, paper, kind, rows):
-    return signing.dumps({"p": paper.pk, "u": user.pk, "k": kind, "r": rows, "s": _pw_stamp(user)},
+def _print_token(user, paper, kind, rows, lang=""):
+    return signing.dumps({"p": paper.pk, "u": user.pk, "k": kind, "r": rows, "l": lang, "s": _pw_stamp(user)},
                          salt=PRINT_SALT, compress=False)
 
 
@@ -1793,9 +1831,14 @@ def paper_print_link(request, pk):
     if raw and not raw.lstrip("-").isdigit():
         raise ApiError("Rows ki tadad sahi likhein.", 400)
     rows = min(max(int(raw) if raw else settings.AWARD_LIST_ROWS, 1), 100)
-    token = _print_token(request.user, paper, kind, rows)
+    raw_lang = (request.GET.get("lang") or "").strip()
+    lang = paper_lang.normalize(raw_lang)
+    if raw_lang and not lang:
+        raise ApiError("Zaban galat hai (en, ur ya bi).", 400)
+    token = _print_token(request.user, paper, kind, rows, lang)
     url = request.build_absolute_uri(reverse("api_teacher_print_page", args=[token]))
-    return _ok(url=url, expires_in=PRINT_SECONDS, type=kind, rows=rows if kind == "award" else None)
+    return _ok(url=url, expires_in=PRINT_SECONDS, type=kind, rows=rows if kind == "award" else None,
+               lang=web.paper_language(paper, lang))
 
 
 def _html_msg(message, status):
@@ -1827,9 +1870,11 @@ def print_page(request, token):
     paper = access.papers_for(user).select_related("owner").filter(pk=p["p"]).first()
     if paper is None:
         return _html_msg("Paper nahi mila.", 404)
-    sections, tot = web._paper_layout(paper)
+    lang = "en" if p["k"] == "award" else web.paper_language(paper, p.get("l", ""))     # award list abhi English
+    sections, tot = web._paper_layout(paper, lang)
     prof = _PrintSchool(access.school_of(user), reverse("api_teacher_print_logo", args=[token]))
-    ctx = {"prof": prof, "teacher_name": paper.owner.first_name, "paper": paper, "sections": sections, "tot": tot}
+    ctx = {"prof": prof, "teacher_name": paper.owner.first_name, "paper": paper, "sections": sections, "tot": tot,
+           "L": paper_lang.labels(lang)}
     if p["k"] == "award":
         n = min(max(int(p["r"]), 1), 100)
         ctx.update(rows=range(1, n + 1), n=n)
@@ -2118,6 +2163,39 @@ def plan_api(request):
               "questions_per_month": p.questions_per_month, "max_teachers": p.max_teachers, "max_books": p.max_books}
              for p in billing.Plan.objects.filter(is_active=True)]
     return _ok(**_plan_json(summary), plans=plans, jobs_left=web._jobs_left(request.user))
+
+
+def _notice_json(n):
+    return {"id": n.pk, "kind": n.kind, "title": n.title, "body": n.body, "url": n.url,
+            "created": _iso(n.created), "read": n.read_at is not None}
+
+
+@teacher_api("GET", admin=True)
+def notifications_api(request):
+    """GET api/teacher/notifications/: school ki na-parhi notifications (plan khatam hone ki yaad dehani wagairah)."""
+    items = list(Notification.objects.filter(school=request.school, read_at__isnull=True)[:20])
+    return _ok(notifications=[_notice_json(n) for n in items], count=len(items))
+
+
+@teacher_api("POST", admin=True)
+def notification_read_api(request, pk):
+    """POST api/teacher/notifications/<id>/read/: parha hua nishan lagao."""
+    n = _obj(Notification.objects.filter(school=request.school), pk, "Notification nahi mili.")
+    if n.read_at is None:
+        Notification.objects.filter(pk=n.pk, read_at__isnull=True).update(read_at=timezone.now())
+        n.refresh_from_db()
+    return _ok(notification=_notice_json(n))
+
+
+@teacher_api("GET", admin=True)
+def referral_api(request):
+    """GET api/teacher/referral/: school ka referral code, share link aur bulaye hue schools ka haal (sirf admin)."""
+    info = referral.summary(request.school)
+    link = request.build_absolute_uri(reverse("signup")) + "?ref=" + info["code"]
+    return _ok(code=info["code"], link=link, reward_days=info["reward_days"], invited=info["invited"],
+               paid=info["paid"], pending=info["pending"], days_earned=info["days_earned"],
+               referrals=[{"school": r.referred.name, "status": r.status, "reward_days": r.reward_days,
+                           "joined": _iso(r.created), "rewarded_at": _iso(r.rewarded_at)} for r in info["referrals"]])
 
 
 def _usage_json(t):

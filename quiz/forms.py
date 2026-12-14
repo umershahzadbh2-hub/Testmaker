@@ -3,10 +3,11 @@ from django import forms
 from django.core.validators import MinValueValidator
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.password_validation import validate_password
 from .models import PaperTemplate, Subject, Question, Paper, Book, School, SchoolPreset
 from pypdf import PdfReader
-from . import access, lastsettings, quick, services
+from . import access, lastsettings, quick, referral, services
 
 
 def _drop_online_fields(form):
@@ -167,6 +168,8 @@ class BookForm(forms.ModelForm):
 class ProfileForm(forms.ModelForm):
     """Teacher ka naam (sab) aur School ki maloomat (sirf school admin)."""
     first_name = forms.CharField(label="Teacher name", max_length=150, required=False)
+    email = forms.EmailField(label="Email (plan khatam hone ki yaad dehani yahan aati hai)", max_length=254,
+                             required=False)
     MAX_LOGO_MB = 2
 
     class Meta:
@@ -177,10 +180,11 @@ class ProfileForm(forms.ModelForm):
         super().__init__(*a, **kw)
         self.user = user
         self.fields["first_name"].initial = user.first_name
+        self.fields["email"].initial = user.email
         if not can_edit_school:
             for f in ("name", "address", "phone", "logo"):
                 del self.fields[f]
-        self.order_fields(["first_name", "name", "address", "phone", "logo"])
+        self.order_fields(["first_name", "email", "name", "address", "phone", "logo"])
 
     def clean_logo(self):
         f = self.cleaned_data.get("logo")
@@ -195,8 +199,12 @@ class ProfileForm(forms.ModelForm):
     def save(self, commit=True):
         school = super().save(commit=commit)
         self.user.first_name = self.cleaned_data.get("first_name", "")
+        fields = ["first_name"]
+        if "email" in self.data:                 # API ne email nahi bheji to purani email na mitay
+            self.user.email = self.cleaned_data.get("email", "")
+            fields.append("email")
         if commit:
-            self.user.save(update_fields=["first_name"])
+            self.user.save(update_fields=fields)
         return school
 
 
@@ -412,3 +420,26 @@ class SchoolPresetForm(forms.ModelForm):
         if total > settings.MAX_QUESTIONS_PER_JOB:
             raise forms.ValidationError(f"Ek dafa me zyada se zyada {settings.MAX_QUESTIONS_PER_JOB} sawal ban sakte hain.")
         return d
+
+
+class SignupForm(UserCreationForm):
+    """Naye school admin ka signup + optional referral code (Step 20). Web aur API dono yahi istemal karte hain."""
+    referral_code = forms.CharField(
+        label="Referral code (agar kisi school ne bheja ho)", required=False, max_length=20,
+        widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "characters"}))
+
+    email = forms.EmailField(
+        label="Email (optional, plan khatam hone ki yaad dehani ke liye)", required=False, max_length=254)
+
+    def clean_referral_code(self):
+        code = referral.normalize(self.cleaned_data.get("referral_code"))
+        if code and referral.school_by_code(code) is None:
+            raise forms.ValidationError(referral.MSG_BAD_CODE)
+        return code
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data.get("email", "")
+        if commit:
+            user.save()
+        return user

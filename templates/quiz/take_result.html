@@ -1,9 +1,9 @@
-{% extends "base.html" %}{% block helplink %}{% endblock %}{% block content %}
+{% extends "base.html" %}{% load mathfmt %}{% block helplink %}{% endblock %}{% block content %}
 <div class="card" style="text-align:center">
 <h1>{{ a.student_name }}</h1>
 <div class="stat"><b>{{ a.score|floatformat:0 }} / {{ a.total|floatformat:0 }}</b>{{ a.percent }}%</div>
 <p class="mut">Sirf MCQs auto-check hote hain. Short answers teacher check karega.</p></div>
-{% for ans in answers %}<div class="card"><b>{{ ans.question.text|linebreaksbr }}</b>
+{% for ans in answers %}<div class="card"><b>{{ ans.question.text|math }}</b>
 {% if ans.question.qtype == 'MCQ' %}
 <p>Aapka jawab: <span class="{% if ans.is_correct %}good{% else %}wrong{% endif %}">{{ ans.choice|default:"—" }}</span>
 {% if not ans.is_correct %} · Sahi jawab: <span class="good">{{ ans.question.correct }}</span>{% endif %}</p>

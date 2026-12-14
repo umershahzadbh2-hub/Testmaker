@@ -301,14 +301,35 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   void _toggle(Question q) => setState(() => _sel.contains(q.id) ? _sel.remove(q.id) : _sel.add(q.id));
 
-  void _selectAll() => setState(() {
-        final ids = _items.where((q) => q.canEdit && !_regen.contains(q.id)).map((q) => q.id).toSet();
-        if (_sel.containsAll(ids)) {
-          _sel.clear();
-        } else {
-          _sel.addAll(ids);
-        }
-      });
+  /// Sab sawal (sirf pehle 20 nahi): baqi pages pehle load hote hain, phir sab chune jate hain.
+  Future<void> _selectAll() async {
+    if (_bulkBusy) return;
+    final gen = _gen;
+    setState(() => _bulkBusy = true);
+    while (mounted && gen == _gen && _page < _pages) {
+      while (_loadingMore && mounted) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      if (_page >= _pages) break;
+      final before = _page;
+      await _loadMore();
+      if (_page == before) break; // net ya server ka masla: jitne load hue utne hi chunein
+    }
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      final ids = _items.where((q) => q.canEdit && !_regen.contains(q.id)).map((q) => q.id).toSet();
+      if (_sel.containsAll(ids)) {
+        _sel.clear();
+      } else {
+        _sel.addAll(ids);
+      }
+    });
+    if (_page < _pages) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Not all questions could be loaded. Check your internet and try again.')));
+    }
+  }
 
   Future<void> _rejectSelected() async {
     final picks = _items.where((q) => _sel.contains(q.id) && q.canEdit).toList();

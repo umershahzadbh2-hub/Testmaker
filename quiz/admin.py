@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from . import secrets_box
 
-from .models import Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob, School, Plan, Subscription, AIUsage, BookPage
+from .models import Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob, School, Plan, Subscription, AIUsage, BookPage, Referral, Notification
 
 for m in (Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, GenerationJob, BookPage):
     admin.site.register(m)
@@ -48,10 +48,10 @@ class SchoolAdminForm(forms.ModelForm):
 @admin.register(School)
 class SchoolAdmin(admin.ModelAdmin):
     form = SchoolAdminForm
-    list_display = ("name", "phone", "has_own_key", "created")
-    search_fields = ("name",)
-    readonly_fields = ("gemini_key_status",)
-    fields = ("name", "address", "phone", "logo", "default_template",
+    list_display = ("name", "phone", "referral_code", "has_own_key", "created")
+    search_fields = ("name", "referral_code")
+    readonly_fields = ("gemini_key_status", "referral_code")
+    fields = ("name", "address", "phone", "logo", "default_template", "referral_code",
               "gemini_key_status", "new_gemini_api_key", "clear_gemini_api_key")
     actions = ["test_gemini_keys"]
 
@@ -101,6 +101,7 @@ class SubscriptionAdmin(admin.ModelAdmin):
     list_filter = ("status", "plan", "source")
     search_fields = ("school__name", "note")
     autocomplete_fields = ()
+    readonly_fields = ("reminder_sent_for",)
     actions = ["mark_cancelled"]
 
     def save_model(self, request, obj, form, change):
@@ -112,6 +113,26 @@ class SubscriptionAdmin(admin.ModelAdmin):
     @admin.action(description="Chuni hui subscriptions radd karo")
     def mark_cancelled(self, request, queryset):
         queryset.update(status=Subscription.CANCELLED, expires=timezone.now())
+
+
+@admin.register(Referral)
+class ReferralAdmin(admin.ModelAdmin):
+    """Kis school ne kis ko bulaya, reward mila ya nahi. signup_ip se ek hi banday ke do school pakre ja sakte hain."""
+    list_display = ("referrer", "referred", "status", "reward_days", "signup_ip", "created", "rewarded_at")
+    list_filter = ("status",)
+    search_fields = ("referrer__name", "referred__name", "code", "signup_ip")
+    readonly_fields = ("created", "rewarded_at")
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    """Schools ko gayi in-app yaad dehaniyan (sirf dekhne ke liye)."""
+    list_display = ("school", "kind", "title", "created", "read_at")
+    list_filter = ("kind",)
+    search_fields = ("school__name", "title")
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(AIUsage)

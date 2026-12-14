@@ -31,6 +31,7 @@ Quality (check each question silently before you write it):
 - SHORT questions: a clear question plus a concise model answer (1-3 sentences) taken from the text.
 - LONG questions: an essay / explanation / describe-in-detail question. The "answer" is a model answer written as
   short key points (a numbered list inside one string) that a teacher can mark against.
+- Formulas and symbols (maths, science): write them in this plain notation, in questions, options and answers. No backslashes, no LaTeX, no Unicode sub/superscript letters. Maths goes between dollar signs: $x^2 + 3x - 4 = 0$, $frac{a}{b}$, $sqrt{x}$, $pi r^2$, $a <= b$, $3 times 4$. Chemistry: ce{H2O}, ce{2H2 + O2 -> 2H2O}, ce{Fe^3+}, ce{SO4^2-}. Ordinary words and plain numbers need no markup.
 - Create exactly the number of questions of each type that the user asks for. Never add extra questions.
 - Do not write marks; the teacher decides marks.
 - Spelling, grammar and script must be correct. Write Urdu in proper Urdu script and English in proper English.

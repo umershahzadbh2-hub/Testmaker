@@ -16,6 +16,8 @@ from reportlab.pdfgen import canvas as rl_canvas
 from reportlab.platypus import (Image, KeepTogether, Paragraph, SimpleDocTemplate,
                                 Spacer, Table, TableStyle)
 
+from . import mathtext
+
 ARABIC = re.compile(r"[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]")
 _urdu_ready = None
 
@@ -45,6 +47,32 @@ def _urdu_font():
     return None
 
 
+_math_ready = None
+
+
+def _math_font():
+    """Math/science symbols (Greek, root, arrow, <=) ke liye Unicode font register karo. Naam ya None.
+    Pehle PDF_MATH_FONT, phir assets/math/DejaVuSans.ttf (project ke sath), phir system ke aam fonts."""
+    global _math_ready
+    if _math_ready is not None:
+        return _math_ready or None
+    _math_ready = False
+    candidates = [getattr(settings, "PDF_MATH_FONT", ""),
+                  str(Path(settings.BASE_DIR) / "assets" / "math" / "DejaVuSans.ttf"),
+                  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                  "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+                  "C:/Windows/Fonts/seguisym.ttf", "C:/Windows/Fonts/arial.ttf"]
+    for path in candidates:
+        if path and Path(path).is_file():
+            try:
+                pdfmetrics.registerFont(TTFont("MathSym", path))
+                _math_ready = "MathSym"
+                return "MathSym"
+            except Exception:
+                continue
+    return None
+
+
 def _shape(text):
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -60,6 +88,22 @@ def P(text, style, rtl_style=None):
         st = ParagraphStyle("u", parent=style, fontName=font, alignment=TA_RIGHT, leading=style.leading + 3)
         return Paragraph(text, st)
     return Paragraph(escape(text).replace("\n", "<br/>"), style)
+
+
+def PM(text, style):
+    """Sawal/option/jawab ka Paragraph: P() jaisa, magar math aur chemistry ($x^2$, ce{H2O}) sahi shakal mein.
+    Urdu text mein sub/super ke Unicode harf Urdu font mein nahi hote, is liye wahan seedha (plain) roop istemal hota hai."""
+    text = str(text or "")
+    if ARABIC.search(text):
+        font = _urdu_font()
+        if font:
+            cmap = pdfmetrics.getFont(font).face.charToGlyph
+            return P(mathtext.to_plain(text, lambda ch: ord(ch) in cmap), style)
+        return P(mathtext.to_plain(text, lambda ch: not mathtext._needs_font(ch)), style)
+    try:
+        return Paragraph(mathtext.to_rl(text, _math_font()), style)
+    except Exception:           # markup ki koi ghalti PDF na roke: seedha text chhap do
+        return P(mathtext.to_plain(text, lambda ch: not mathtext._needs_font(ch)), style)
 
 
 class _NumberedCanvas(rl_canvas.Canvas):
@@ -198,9 +242,9 @@ def build_paper_pdf(paper, prof, teacher_name, sections, tot, key=False):
             head.append(P(sec["key_row"], keyrow))
         for it in sec["items"]:
             tag = f"  [{it['marks']}]" if sec["mixed"] else ""
-            block = [P(f"{it['n']}. {it['text']}{tag}", base)]
+            block = [PM(f"{it['n']}. {it['text']}{tag}", base)]
             if sec["code"] == "MCQ":
-                opts = [P(f"({k}) {v}", opt) for k, v in it["options"]]
+                opts = [PM(f"({k}) {v}", opt) for k, v in it["options"]]
                 if opts:
                     if len(opts) % 2:
                         opts.append("")
@@ -211,7 +255,7 @@ def build_paper_pdf(paper, prof, teacher_name, sections, tot, key=False):
                 if key:
                     block.append(P(f"Answer: {it['correct']}", ans))
             elif key:
-                block.append(P(it["answer"] or "-", ans))
+                block.append(PM(it["answer"] or "-", ans))
             else:
                 ln = Table([[""]] * it["lines"], colWidths=[W], rowHeights=[8 * mm] * it["lines"])
                 ln.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.4, colors.HexColor("#999999"))]))

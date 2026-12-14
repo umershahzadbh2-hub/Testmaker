@@ -14,20 +14,35 @@ import 'print_page.dart';
 
 /// Paper ke Print / PDF / Answer key / Award list ki sheet (Paper edit screen se).
 Future<void> showPaperOutputs(BuildContext context, PaperInfo paper) {
+  var lang = 'auto'; // paper ki zaban: auto (sawalon se), en, ur (RTL), bi (dono)
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
-      child: Column(
+      child: StatefulBuilder(builder: (ctx, setSheet) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 'auto', label: Text('Auto')),
+                ButtonSegment(value: 'en', label: Text('English')),
+                ButtonSegment(value: 'ur', label: Text('اردو')),
+                ButtonSegment(value: 'bi', label: Text('Both')),
+              ],
+              selected: {lang},
+              onSelectionChanged: (v) => setSheet(() => lang = v.first),
+            ),
+          ),
           ListTile(
             leading: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.navy),
             title: const Text('Paper (PDF)'),
             subtitle: const Text('Print or share'),
             onTap: () {
               Navigator.pop(ctx);
-              _run(context, paper, 'paper');
+              _run(context, paper, 'paper', lang: lang);
             },
           ),
           ListTile(
@@ -36,7 +51,7 @@ Future<void> showPaperOutputs(BuildContext context, PaperInfo paper) {
             subtitle: const Text('With correct answers'),
             onTap: () {
               Navigator.pop(ctx);
-              _run(context, paper, 'key');
+              _run(context, paper, 'key', lang: lang);
             },
           ),
           ListTile(
@@ -49,7 +64,7 @@ Future<void> showPaperOutputs(BuildContext context, PaperInfo paper) {
             },
           ),
         ],
-      ),
+      )),
     ),
   );
 }
@@ -96,13 +111,13 @@ Future<void> _award(BuildContext context, PaperInfo paper) async {
   await _openPage(context, paper, 'award', rows: rows);
 }
 
-Future<void> _openPage(BuildContext context, PaperInfo paper, String type, {int? rows}) async {
+Future<void> _openPage(BuildContext context, PaperInfo paper, String type, {int? rows, String lang = 'auto'}) async {
   final s = AppScope.of(context);
   final nav = Navigator.of(context);
   _busyDialog(context);
   String? url;
   try {
-    final r = await s.api.get('papers/${paper.id}/print-link/', query: {'type': type, if (rows != null) 'rows': '$rows'});
+    final r = await s.api.get('papers/${paper.id}/print-link/', query: {'type': type, if (rows != null) 'rows': '$rows', if (lang != 'auto') 'lang': lang});
     url = r['url'] as String?;
   } catch (e) {
     nav.pop();
@@ -127,7 +142,9 @@ void _busyDialog(BuildContext context) {
 }
 
 /// Paper ya key: server se PDF, phone mein save, phir Print / Share. Urdu paper ya net band ho to uska rasta.
-Future<void> _run(BuildContext context, PaperInfo paper, String type) async {
+Future<void> _run(BuildContext context, PaperInfo paper, String type, {String lang = 'auto'}) async {
+  // Urdu ya dono zabanon ka paper: PDF ki jagah server ka print page (Nastaleeq + RTL).
+  if (lang == 'ur' || lang == 'bi') return _openPage(context, paper, type, lang: lang);
   final s = AppScope.of(context);
   final nav = Navigator.of(context);
   final key = type == 'key';
@@ -142,7 +159,7 @@ Future<void> _run(BuildContext context, PaperInfo paper, String type) async {
       await file.writeAsBytes(r.bytes!, flush: true);
     } else if (r.json?['needs_print_page'] == true) {
       nav.pop();
-      if (context.mounted) await _openPage(context, paper, type);
+      if (context.mounted) await _openPage(context, paper, type, lang: lang);
       return;
     }
   } catch (e) {

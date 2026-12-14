@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 MSG_RATE = "Bohat zyada koshishen ho gayin. Thori dair baad dobara koshish karein."
 DEFAULT_LIMITS = {                  # scope: (kitni dafa, kitne second mein)
     "login_ip": (60, 600), "register": (20, 3600), "upload": (20, 3600),
-    "generate": (30, 3600), "regenerate": (60, 3600), "password": (10, 3600), "qimport": (30, 3600),
+    "generate": (30, 3600), "regenerate": (60, 3600), "password": (10, 3600), "qimport": (30, 3600), "pastpaper": (20, 3600),
     "scan_page": (1500, 3600), "scan_book": (30, 3600),       # ek page ek request; 400 pages ki kai books
 }
 

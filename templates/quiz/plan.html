@@ -25,5 +25,6 @@
 </div>
 {% endfor %}
 </div>
+{% if is_school_admin %}<div class="card"><p>🎁 Doosre school ko bulayein, wo pehli payment kare to aap ko <b>1 mahina free</b>. <a href="{% url 'referral' %}">Apna referral code dekhein</a></p></div>{% endif %}
 <div class="card"><p>Plan badalne ke liye rabta karein{% if support_phone %}: <b>{{ support_phone }}</b>{% endif %}{% if support_email %} · {{ support_email }}{% endif %}. <span class="mut">(Online payment agle step mein aa raha hai.)</span></p></div>
 {% endblock %}

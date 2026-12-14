@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block content %}
+{% extends "base.html" %}{% load mathfmt %}{% block content %}
 <h1>Sawal Bank</h1>
 <div class="card"><form method="get" class="grid">
 <select name="subject"><option value="">All subjects</option>{% for s in subjects %}<option value="{{ s.id }}" {% if s.id|stringformat:'s' == sid %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
@@ -8,7 +8,7 @@
 <p><a class="btn" href="{% url 'question_add' %}">+ Naya sawal</a> <a class="btn sec" href="{% url 'question_import' %}">⬆ Import (Excel/CSV)</a> <a class="btn sec" href="{% url 'question_export' %}?format=xlsx&{{ keep }}">⬇ Export Excel</a> <a class="btn sec" href="{% url 'question_export' %}?format=csv&{{ keep }}">⬇ CSV</a></p>
 {% for q in items %}
 <div class="card">
-<b>{{ q.text|truncatechars:160 }}</b>{% if not q.approved %} <span class="mut">⏳ review baqi</span>{% endif %}
+<b>{{ q.text|mathplain|truncatechars:160 }}</b>{% if not q.approved %} <span class="mut">⏳ review baqi</span>{% endif %}
 <div class="mut">{{ q.subject }} · {{ q.get_qtype_display }} · {{ q.marks }} marks · {{ q.get_difficulty_display }}{% if q.correct %} · Ans: {{ q.correct }}{% endif %}</div>
 {% if is_school_admin or q.owner_id == user.id %}<p><a class="btn sec" href="{% url 'question_edit' q.pk %}">Edit</a>
 <form class="inline" method="post" action="{% url 'question_delete' q.pk %}" onsubmit="return confirm('Yeh sawal radd karein?')">{% csrf_token %}<button class="btn red">Radd karein</button></form></p>{% endif %}

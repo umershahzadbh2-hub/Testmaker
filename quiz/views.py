@@ -20,21 +20,36 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from django.conf import settings
-from . import paper_templates
+from . import paper_lang, paper_templates
 from .forms import PaperTemplateForm, SubjectForm, QuestionForm, PaperForm, BookForm, ProfileForm, GenerateForm, ReviewEditForm, PaperBuildForm, PaperEditForm
-from .models import Book, Question, Paper, Attempt, Answer, Profile, Chapter, GenerationJob
-from .forms import TeacherForm, QuickPaperForm, SchoolPresetForm
-from . import access, aiusage, billing, dashboard as ops, helpfaq, library, onboarding, presets, qbank, qbank_io, quick, scans, services, throttle
+from .models import Book, Question, Paper, Attempt, Answer, Profile, Chapter, GenerationJob, Notification
+from .forms import TeacherForm, QuickPaperForm, SchoolPresetForm, SignupForm
+from . import access, aiusage, billing, dashboard as ops, helpfaq, library, onboarding, presets, qbank, qbank_io, quick, referral, scans, services, throttle
 
 log = logging.getLogger(__name__)
 
 LIST_PER_PAGE = 20      # lambi lists (questions, papers, books) page par itne
 
 
+def client_ip(request):
+    """Signup ka IP (referral ke misuse ka pata lagane ke liye). Proxy ke peeche X-Forwarded-For ka pehla hissa."""
+    fwd = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
+    return fwd or request.META.get("REMOTE_ADDR") or None
+
+
 def signup(request):
-    form = UserCreationForm(request.POST or None)
+    # ?ref=CODE wala link kholne par code pehle se bhara aata hai
+    initial = {"referral_code": request.GET.get("ref", "")[:20]}
+    form = SignupForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
-        login(request, form.save())
+        with transaction.atomic():
+            user = form.save()
+            school = access.school_of(user)        # naya school yahin banta hai (user uska admin)
+            try:
+                referral.attach(school, form.cleaned_data.get("referral_code"), ip=client_ip(request))
+            except ValueError as e:                # code abhi abhi hat gaya ho wagairah: signup na rukay
+                log.info("referral attach nahi hua: %s", e)
+        login(request, user)
         return redirect("dashboard")
     return render(request, "registration/signup.html", {"form": form})
 
@@ -257,22 +272,32 @@ def paper_detail(request, pk):
         "attempts": paper.attempts.filter(finished=True)})
 
 
-def _paper_layout(paper):
+def paper_language(paper, requested=""):
+    """'en' | 'ur' | 'bi': ?lang= ho to wahi, warna sawalon mein zyada Urdu ho to 'ur', warna 'en'."""
+    lang = paper_lang.normalize(requested)
+    if lang:
+        return lang
+    return paper_lang.detect([q.text for q in paper.ordered_questions()])
+
+
+def _paper_layout(paper, lang="en"):
     from .layout import build_sections, totals
     paper.tpl = tpl = paper_templates.resolve(paper, access.school_of(paper.owner))
     titles = {"MCQ": tpl["mcq_title"], "SHORT": tpl["short_title"], "LONG": tpl["long_title"]}
     sections = build_sections(paper.ordered_questions(), settings.SHORT_LINES_PER_MARK, settings.LONG_LINES_PER_MARK,
                               titles)
+    paper_lang.apply(sections, lang)
     return sections, totals(sections)
 
 
 @login_required
 def paper_print(request, pk):
     paper = get_object_or_404(access.papers_for(request.user), pk=pk)
-    sections, tot = _paper_layout(paper)
+    lang = paper_language(paper, request.GET.get("lang"))
+    sections, tot = _paper_layout(paper, lang)
     prof = access.school_of(request.user)
     return render(request, "quiz/paper_print.html", {
-        "prof": prof, "teacher_name": paper.owner.first_name, "paper": paper,
+        "prof": prof, "teacher_name": paper.owner.first_name, "paper": paper, "L": paper_lang.labels(lang),
         "sections": sections, "tot": tot, "key": request.GET.get("key") == "1"})
 
 
@@ -996,6 +1021,14 @@ def paper_pick(request, pk, qid=None):
         "term": term, "keep": keep.urlencode()})
 
 
+@login_required
+@require_POST
+def math_preview(request):
+    """Likhte waqt formula/chemistry ka preview (sawal ka form). Wohi renderer jo print aur PDF mein hai."""
+    from . import mathtext
+    return JsonResponse({"html": mathtext.to_html(request.POST.get("text", "")[:3000])})
+
+
 def urdu_font(request):
     """Jameel Noori Nastaleeq (webfonts/ se). Browser ek dafa download kar ke cache kar leta hai."""
     path = settings.BASE_DIR / "webfonts" / "JameelNooriNastaleeq.ttf"
@@ -1017,6 +1050,29 @@ def plan_page(request):
         "summary": summary, "plans": plans, "current_code": summary["plan"]["code"],
         "jobs_left": _jobs_left(request.user),
         "support_phone": settings.TEACHER_SUPPORT_PHONE, "support_email": settings.TEACHER_SUPPORT_EMAIL})
+
+
+# ---------- plan expiry ki yaad dehani (Step 21) ----------
+@login_required
+@access.admin_required
+@require_POST
+def notice_read(request, pk):
+    """Banner band karo (sirf apne school ka)."""
+    note = get_object_or_404(Notification, pk=pk, school=access.school_of(request.user))
+    if note.read_at is None:
+        Notification.objects.filter(pk=note.pk, read_at__isnull=True).update(read_at=timezone.now())
+    return redirect(_safe_next(request, reverse("dashboard")))
+
+
+# ---------- referral (Step 20, sirf school admin) ----------
+@login_required
+@access.admin_required
+def referral_page(request):
+    """School ka referral code, share link aur ab tak bulaye hue schools."""
+    school = access.school_of(request.user)
+    info = referral.summary(school)
+    link = request.build_absolute_uri(reverse("signup")) + "?" + urlencode({"ref": info["code"]})
+    return render(request, "quiz/referral.html", {"info": info, "link": link})
 
 
 # ---------- AI token aur kharcha (Step 31, sirf school admin) ----------

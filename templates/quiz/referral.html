@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block title %}Referral{% endblock %}{% block content %}
+<h1>🎁 Referral: doosre school ko bulayein</h1>
+<div class="card">
+<p>Aap ka bulaya hua naya school <b>pehli payment</b> kare to aap ke plan ke <b>{{ info.reward_days }} din free</b> ho jate hain.</p>
+<p>Aap ka referral code:</p>
+<p style="font-size:1.8em;letter-spacing:.12em;font-weight:700;margin:.2em 0" id="refcode">{{ info.code }}</p>
+<p>Share link (is se signup par code khud bhar jata hai):</p>
+<p><input type="text" readonly id="reflink" value="{{ link }}" style="width:100%" onclick="this.select()"></p>
+<p><button type="button" class="btn" id="refcopy">Link copy karein</button>
+<a class="btn" href="https://wa.me/?text={{ link|urlencode }}" target="_blank" rel="noopener">WhatsApp par bhejein</a></p>
+{% if info.received_from %}<p class="mut">Aap khud {{ info.received_from.referrer.name }} ke referral se aaye hain.</p>{% endif %}
+</div>
+<div class="card">
+<h2>Ab tak</h2>
+<p>Bulaye gaye: <b>{{ info.invited }}</b> · Payment kar chuke: <b>{{ info.paid }}</b> · Intezar mein: <b>{{ info.pending }}</b> · Kamaye hue free din: <b>{{ info.days_earned }}</b></p>
+{% if info.referrals %}
+<table>
+<tr><th>School</th><th>Signup</th><th>Haal</th></tr>
+{% for r in info.referrals %}
+<tr><td>{{ r.referred.name }}</td><td>{{ r.created|date:"d M Y" }}</td>
+<td>{{ r.get_status_display }}{% if r.status == "rewarded" %} (+{{ r.reward_days }} din){% endif %}</td></tr>
+{% endfor %}
+</table>
+{% else %}<p class="mut">Abhi tak kisi ne aap ke code se signup nahi kiya.</p>{% endif %}
+<p class="mut">Khud ko refer nahi kiya ja sakta. Ek naya school sirf ek hi code istemal kar sakta hai, aur reward sirf pehli payment par milta hai.</p>
+</div>
+<script>
+document.getElementById('refcopy').addEventListener('click', function () {
+  var el = document.getElementById('reflink');
+  el.select();
+  if (navigator.clipboard) { navigator.clipboard.writeText(el.value); } else { document.execCommand('copy'); }
+  this.textContent = 'Copy ho gaya ✓';
+});
+</script>
+{% endblock %}

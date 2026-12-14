@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}Edit: {{ paper.title }}{% endblock %}{% block content %}
+{% extends "base.html" %}{% load mathfmt %}{% block title %}Edit: {{ paper.title }}{% endblock %}{% block content %}
 <p><a href="{% url 'paper_detail' paper.pk %}">&larr; Paper</a></p>
 <h1>{{ paper.title }}</h1>
 
@@ -25,7 +25,7 @@
 {% for s in sections %}
 <h2 style="margin-top:18px">{{ s.label }} <span class="mut">· {{ s.items|length }} sawal · {{ s.marks }} marks</span></h2>
 {% for q in s.items %}<div class="card" id="q{{ q.id }}">
-<b>{{ forloop.counter }}.</b> {{ q.text|truncatechars:170 }}
+<b>{{ forloop.counter }}.</b> {{ q.text|mathplain|truncatechars:170 }}
 <div class="mut">{{ q.marks }} marks{% if q.chapter %} · {{ q.chapter.title|truncatechars:30 }}{% endif %}</div>
 <p>
 <form class="inline" method="post" action="{% url 'paper_q_move' paper.pk q.id 'up' %}">{% csrf_token %}<button class="btn sec" {% if forloop.first %}disabled{% endif %} aria-label="Upar">↑</button></form>
