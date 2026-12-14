@@ -43,6 +43,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   bool _loading = true;
   bool _loadingMore = false;
   bool _bulkBusy = false;
+  bool _selectMode = false;
   bool _changed = false;
   String? _error;
   String? _moreError;
@@ -293,10 +294,62 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   // ------------------------------------------------------------ bulk
+  void _stopSelecting() => setState(() {
+        _selectMode = false;
+        _sel.clear();
+      });
+
+  void _toggle(Question q) => setState(() => _sel.contains(q.id) ? _sel.remove(q.id) : _sel.add(q.id));
+
+  void _selectAll() => setState(() {
+        final ids = _items.where((q) => q.canEdit && !_regen.contains(q.id)).map((q) => q.id).toSet();
+        if (_sel.containsAll(ids)) {
+          _sel.clear();
+        } else {
+          _sel.addAll(ids);
+        }
+      });
+
+  Future<void> _rejectSelected() async {
+    final picks = _items.where((q) => _sel.contains(q.id) && q.canEdit).toList();
+    if (picks.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Reject ${picks.length} questions?'),
+        content: const Text('They will be deleted. This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, reject')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() => _bulkBusy = true);
+    var failed = 0;
+    for (final q in picks) {
+      if (!mounted) return;
+      try {
+        await _api.delete('questions/${q.id}/');
+        _changed = true;
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      _selectMode = false;
+    });
+    await _load(keepList: true);
+    if (failed > 0) _snack('$failed questions could not be rejected. Please try again.');
+  }
+
   Future<void> _approveSelected() async {
     final picks = _items.where((q) => _sel.contains(q.id) && !q.approved && q.canEdit).toList();
     if (picks.isEmpty) {
-      setState(_sel.clear);
+      _snack('Selected questions are already approved.');
       return;
     }
     setState(() => _bulkBusy = true);
@@ -320,8 +373,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (!mounted) return;
     setState(() {
       _bulkBusy = false;
+      _selectMode = false;
       _sel.clear();
     });
+    await _load(keepList: true);
     if (failed > 0) _snack('$failed questions could not be approved. Please try again.');
   }
 
@@ -407,7 +462,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         border: Border.all(color: selected ? AppColors.orange : Colors.transparent, width: 2),
       ),
       child: AppCard(
-        onTap: _sel.isNotEmpty && q.canEdit ? () => setState(() => selected ? _sel.remove(q.id) : _sel.add(q.id)) : null,
+        onTap: (_selectMode || _sel.isNotEmpty) && q.canEdit && !_bulkBusy ? () => _toggle(q) : null,
         child: Stack(
           children: [
             Opacity(
@@ -420,6 +475,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      if ((_selectMode || _sel.isNotEmpty) && q.canEdit)
+                        Icon(selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                            color: selected ? AppColors.orange : AppColors.muted),
                       _pill(qtypeLabel(q.qtype)),
                       _pill('${q.marks} marks', color: AppColors.orange),
                       _pill(levelLabel(q.difficulty), color: AppColors.muted),
@@ -450,7 +508,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       ),
                     ),
                   ],
-                  if (q.canEdit) ...[
+                  if (q.canEdit && !_selectMode && _sel.isEmpty) ...[
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 4,
@@ -499,10 +557,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
     );
 
     Widget child = GestureDetector(
-      onLongPress: q.canEdit && !q.approved && !busy ? () => setState(() => _sel.add(q.id)) : null,
+      onLongPress: q.canEdit && !busy && !_bulkBusy ? () => setState(() => _sel.add(q.id)) : null,
       child: card,
     );
-    final canSwipe = q.canEdit && !busy && _sel.isEmpty && !_bulkBusy;
+    final canSwipe = q.canEdit && !busy && !_selectMode && _sel.isEmpty && !_bulkBusy;
     if (!canSwipe) return child;
     return Dismissible(
       key: ValueKey('q${q.id}'),
@@ -694,28 +752,29 @@ class _ReviewScreenState extends State<ReviewScreen> {
         if (_bulkBusy) const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 4, color: AppColors.orange)),
       ]);
     }
-    final selecting = _sel.isNotEmpty;
+    final selecting = _selectMode || _sel.isNotEmpty;
     return PopScope(
       canPop: !selecting,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && selecting) setState(_sel.clear);
+        if (!didPop && selecting) _stopSelecting();
       },
       child: Scaffold(
         appBar: selecting
             ? AppBar(
-                leading: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_sel.clear)),
+                leading: IconButton(icon: const Icon(Icons.close), onPressed: _bulkBusy ? null : _stopSelecting),
                 title: Text('${_sel.length} selected'),
                 actions: [
-                  TextButton.icon(
-                    onPressed: _bulkBusy ? null : _approveSelected,
-                    icon: const Icon(Icons.check_rounded, color: Colors.white),
-                    label: const Text('Approve', style: TextStyle(color: Colors.white)),
-                  ),
+                  IconButton(tooltip: 'Select all', icon: const Icon(Icons.select_all), onPressed: _bulkBusy ? null : _selectAll),
                 ],
               )
             : AppBar(
                 title: Text(widget.title),
                 actions: [
+                  IconButton(
+                    tooltip: 'Select multiple',
+                    icon: const Icon(Icons.checklist_rounded),
+                    onPressed: _items.isEmpty || _bulkBusy ? null : () => setState(() => _selectMode = true),
+                  ),
                   PopupMenuButton<String>(
                     onSelected: (v) {
                       if (v == 'all') _approveAll();
@@ -729,6 +788,33 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 ],
               ),
         body: body,
+        bottomNavigationBar: !selecting
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _bulkBusy || _sel.isEmpty ? null : _rejectSelected,
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Reject'),
+                        style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                      ),
+                    ),
+                    if (_status == 'pending') ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _bulkBusy || _sel.isEmpty ? null : _approveSelected,
+                          icon: const Icon(Icons.check_rounded),
+                          label: const Text('Approve'),
+                        ),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
       ),
     );
   }

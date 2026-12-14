@@ -319,8 +319,20 @@ class QuickPaperForm(forms.Form):
         d = super().clean()
         if self.errors:
             return d
-        counts, marks = quick.split_marks(d["total_marks"])
-        data = {"scope": "whole", "language": d["language"], "difficulty": d["difficulty"]}
+        def many(key):                              # web QueryDict aur app JSON dono
+            if hasattr(self.data, "getlist"):
+                return self.data.getlist(key)
+            v = self.data.get(key) or []
+            return v if isinstance(v, (list, tuple)) else [v]
+
+        types = [str(t).upper() for t in many("types")] or None
+        chapters = [str(c) for c in many("chapters")]
+        try:
+            counts, marks = quick.split_marks(d["total_marks"], types)
+        except ValueError:
+            raise forms.ValidationError("Chuni hui qismon se ye marks poore nahi bante. "
+                                        "Short 3 aur Long 5 number ka hai; marks badlein ya MCQ bhi chunein.")
+        data = {"scope": "selected" if chapters else "whole", "chapters": chapters, "language": d["language"], "difficulty": d["difficulty"]}
         for key, n_f, m_f, _label in GenerateForm.TYPES:
             data[n_f], data[m_f] = counts[key], marks[key]
         gen = GenerateForm(data, book=d["book"])

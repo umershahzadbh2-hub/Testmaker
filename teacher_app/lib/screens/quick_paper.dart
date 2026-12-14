@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../format.dart';
+import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -26,6 +27,11 @@ class _QuickPaperScreenState extends State<QuickPaperScreen> {
   final _marks = TextEditingController(text: '50');
   String _language = 'same';
   String _difficulty = 'mixed';
+  final _types = <String>{'MCQ', 'SHORT', 'LONG'};
+  List<ChapterDraft> _chapters = const [];
+  final _chosen = <int>{};
+  bool _chaptersLoading = false;
+  String? _chaptersError;
 
   @override
   void didChangeDependencies() {
@@ -61,6 +67,7 @@ class _QuickPaperScreenState extends State<QuickPaperScreen> {
         _difficulty = (d['difficulty'] as String?) ?? _difficulty;
         _loading = false;
       });
+      if (_book != null) _loadChapters(_book!);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -70,6 +77,59 @@ class _QuickPaperScreenState extends State<QuickPaperScreen> {
     }
   }
 
+  Future<void> _loadChapters(int book) async {
+    setState(() {
+      _chapters = const [];
+      _chosen.clear();
+      _chaptersError = null;
+      _chaptersLoading = true;
+    });
+    try {
+      final r = await _s.api.get('books/$book/chapters/');
+      if (!mounted || book != _book) return;
+      setState(() {
+        _chapters = [
+          for (final e in (r['chapters'] as List?) ?? const []) ChapterDraft.fromJson(Map<String, dynamic>.from(e as Map))
+        ];
+        _chaptersLoading = false;
+      });
+    } catch (e) {
+      if (!mounted || book != _book) return;
+      setState(() {
+        _chaptersError = errText(e);
+        _chaptersLoading = false;
+      });
+    }
+  }
+
+  List<Widget> _chapterPicker() {
+    if (_book == null) return const [];
+    if (_chaptersLoading) return const [LinearProgressIndicator()];
+    if (_chaptersError != null) {
+      return [TextButton(onPressed: () => _loadChapters(_book!), child: Text('$_chaptersError  Try again'))];
+    }
+    if (_chapters.isEmpty) return const [Text('No chapters in this book. The whole book will be used.')];
+    return [
+      ExpansionTile(
+        key: ValueKey(_book),
+        tilePadding: EdgeInsets.zero,
+        title: const Text('Chapters'),
+        subtitle: Text(_chosen.isEmpty ? 'Whole book' : '${_chosen.length} selected'),
+        children: [
+          for (final c in _chapters)
+            CheckboxListTile(
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _chosen.contains(c.id),
+              onChanged: (v) => setState(() => v == true ? _chosen.add(c.id!) : _chosen.remove(c.id)),
+              title: Text(c.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text('Pages ${c.start}-${c.end}'),
+            ),
+        ],
+      ),
+    ];
+  }
+
   void _say(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   Future<void> _submit() async {
@@ -77,6 +137,7 @@ class _QuickPaperScreenState extends State<QuickPaperScreen> {
     final marks = int.tryParse(_marks.text.trim());
     if (_book == null) return _say('Choose a book.');
     if (marks == null) return _say('Enter the total marks.');
+    if (_types.isEmpty) return _say('Choose at least one question type.');
     setState(() => _busy = true);
     try {
       final r = await _s.api.post('quick/', body: {
@@ -84,6 +145,8 @@ class _QuickPaperScreenState extends State<QuickPaperScreen> {
         'total_marks': marks,
         'language': _language,
         'difficulty': _difficulty,
+        'types': _types.toList(),
+        if (_chosen.isNotEmpty) 'chapters': _chosen.toList()..sort(),
       });
       if (!mounted) return;
       final job = Map<String, dynamic>.from(r['job'] as Map);
@@ -126,7 +189,26 @@ class _QuickPaperScreenState extends State<QuickPaperScreen> {
               for (final b in _books)
                 DropdownMenuItem(value: asInt(b['id']), child: Text('${b['title']} (${b['subject']})', overflow: TextOverflow.ellipsis)),
             ],
-            onChanged: (v) => setState(() => _book = v),
+            onChanged: (v) {
+              if (v == null || v == _book) return;
+              setState(() => _book = v);
+              _loadChapters(v);
+            },
+          ),
+          const SizedBox(height: 8),
+          ..._chapterPicker(),
+          const SizedBox(height: 16),
+          const Text('Question types'),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final t in const [['MCQ', 'MCQ'], ['SHORT', 'Short'], ['LONG', 'Long']])
+                FilterChip(
+                  label: Text(t[1]),
+                  selected: _types.contains(t[0]),
+                  onSelected: (v) => setState(() => v ? _types.add(t[0]) : _types.remove(t[0])),
+                ),
+            ],
           ),
           const SizedBox(height: 16),
           TextField(controller: _marks, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Total marks')),

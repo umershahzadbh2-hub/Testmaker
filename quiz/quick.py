@@ -5,9 +5,12 @@ MIN_MARKS, MAX_MARKS = 5, 200
 PRESETS = (20, 30, 50, 75, 100)
 
 
-def split_marks(total):
+def split_marks(total, types=None):
     """Kul marks ko MCQ(1), Short(3), Long(5) mein baantein: taqreeban 30% / 30% / 40%.
     Jod hamesha `total` ke barabar hota hai. Return ({"MCQ": n, ...}, {"MCQ": 1, ...})."""
+    chosen = [t for t in ("MCQ", "SHORT", "LONG") if types is None or t in types]
+    if len(chosen) < 3:
+        return _split_some(total, chosen), dict(MARKS_PER)
     mcq = round(total * 0.3)
     short = round(total * 0.3 / 3)
     long = round(total * 0.4 / 5)
@@ -20,6 +23,25 @@ def split_marks(total):
         else:
             break
     return {"MCQ": mcq, "SHORT": short, "LONG": long}, dict(MARKS_PER)
+
+
+def _split_some(total, chosen):
+    """Sirf chuni hui qismein (1 ya 2). Jod `total` ke barabar na ban sake to ValueError."""
+    weight = {"MCQ": 3, "SHORT": 3, "LONG": 4}
+    first, last = chosen[0], chosen[-1]
+    ideal = total * weight[first] / (weight[first] + weight[last])
+    fits = []
+    for a in range(total // MARKS_PER[first] + 1):
+        rest = total - a * MARKS_PER[first]
+        if first == last:
+            if rest == 0:
+                fits.append((0, {first: a}))
+        elif rest % MARKS_PER[last] == 0:
+            fits.append((abs(a * MARKS_PER[first] - ideal), {first: a, last: rest // MARKS_PER[last]}))
+    if not fits:
+        raise ValueError(total)
+    best = min(fits, key=lambda x: x[0])[1]
+    return {t: best.get(t, 0) for t in ("MCQ", "SHORT", "LONG")}
 
 
 def duration_for(total):
