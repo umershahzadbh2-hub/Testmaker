@@ -42,6 +42,9 @@ class _BankTabState extends State<BankTab> {
   bool _offline = false;
   String? _error;
   int _req = 0;
+  bool _selectMode = false;
+  bool _bulkBusy = false;
+  final _sel = <int>{};
 
   @override
   void didChangeDependencies() {
@@ -79,6 +82,7 @@ class _BankTabState extends State<BankTab> {
   void _apply(Map<String, dynamic> r, {required bool replace}) {
     final list = ((r['questions'] as List?) ?? const []).map((e) => Question.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     if (replace) {
+      _sel.retainAll(list.map((q) => q.id).toSet());
       _items
         ..clear()
         ..addAll(list);
@@ -159,6 +163,117 @@ class _BankTabState extends State<BankTab> {
     }
   }
 
+  void _stopSelecting() => setState(() {
+        _selectMode = false;
+        _sel.clear();
+      });
+
+  void _toggle(Question q) {
+    if (!q.canEdit || _bulkBusy) return;
+    setState(() {
+      _selectMode = true;
+      _sel.contains(q.id) ? _sel.remove(q.id) : _sel.add(q.id);
+    });
+  }
+
+  void _selectAll() => setState(() {
+        final ids = _items.where((q) => q.canEdit).map((q) => q.id).toSet();
+        _sel.containsAll(ids) ? _sel.clear() : _sel.addAll(ids);
+      });
+
+  Future<void> _bulk({required bool reject}) async {
+    final picks = _items.where((q) => _sel.contains(q.id) && q.canEdit && (reject || !q.approved)).toList();
+    final messenger = ScaffoldMessenger.of(context);
+    if (picks.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('Selected questions are already approved.')));
+      return;
+    }
+    if (reject) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Reject ${picks.length} questions?'),
+          content: const Text('They will be deleted. This cannot be undone.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, reject')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    setState(() => _bulkBusy = true);
+    var failed = 0;
+    for (final q in picks) {
+      try {
+        if (reject) {
+          await _s.api.delete('questions/${q.id}/');
+        } else {
+          await _s.api.post('questions/${q.id}/approve/');
+        }
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      _selectMode = false;
+      _sel.clear();
+    });
+    messenger.showSnackBar(SnackBar(
+        content: Text('${picks.length - failed} ${reject ? 'rejected' : 'approved'}${failed > 0 ? ', $failed failed' : ''}.')));
+    _s.libraryChanged(); // list aur Home ke numbers naye hon
+  }
+
+  Widget _selectBar() {
+    if (!_selectMode) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: _items.any((q) => q.canEdit) && !_offline ? () => setState(() => _selectMode = true) : null,
+          icon: const Icon(Icons.checklist_rounded),
+          label: const Text('Select multiple'),
+        ),
+      );
+    }
+    return Row(
+      children: [
+        IconButton(icon: const Icon(Icons.close), onPressed: _bulkBusy ? null : _stopSelecting),
+        Expanded(child: Text('${_sel.length} selected', style: const TextStyle(fontWeight: FontWeight.w700))),
+        TextButton(onPressed: _bulkBusy ? null : _selectAll, child: const Text('Select all')),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
+
+  Widget _actionBar() => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: _bulkBusy
+              ? const LinearProgressIndicator()
+              : Row(children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _sel.isEmpty ? null : () => _bulk(reject: true),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Reject'),
+                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _sel.isEmpty ? null : () => _bulk(reject: false),
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('Approve'),
+                    ),
+                  ),
+                ]),
+        ),
+      );
+
   Widget _menuChip(String label, String shown, List<List<String>> options, String current, ValueChanged<String> onPick) {
     final active = current.isNotEmpty;
     return PopupMenuButton<String>(
@@ -208,8 +323,8 @@ class _BankTabState extends State<BankTab> {
   }
 
   Widget _card(Question q) {
-    return AppCard(
-      onTap: () => _openDetail(q),
+    final card = AppCard(
+      onTap: _selectMode ? () => _toggle(q) : () => _openDetail(q),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -217,7 +332,11 @@ class _BankTabState extends State<BankTab> {
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(q.canEdit ? Icons.edit_note_rounded : Icons.visibility_outlined, size: 16, color: AppColors.muted),
+              if (_selectMode && q.canEdit)
+                Icon(_sel.contains(q.id) ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                    color: _sel.contains(q.id) ? AppColors.orange : AppColors.muted)
+              else
+                Icon(q.canEdit ? Icons.edit_note_rounded : Icons.visibility_outlined, size: 16, color: AppColors.muted),
               const SizedBox(width: 6),
               Expanded(child: Text(q.canEdit ? 'Your question' : '@${q.owner} (view only)', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
               const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
@@ -226,6 +345,7 @@ class _BankTabState extends State<BankTab> {
         ],
       ),
     );
+    return GestureDetector(onLongPress: _offline ? null : () => _toggle(q), child: card);
   }
 
   Widget _emptyBody() {
@@ -274,6 +394,7 @@ class _BankTabState extends State<BankTab> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
+      bottomNavigationBar: _selectMode ? _actionBar() : null,
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -308,6 +429,7 @@ class _BankTabState extends State<BankTab> {
               _filters(),
               if (_offline)
                 const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: OfflineBanner()),
+              _selectBar(),
               Expanded(child: _list()),
             ],
           ),
