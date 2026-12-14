@@ -87,7 +87,7 @@ class Api {
       if (decoded is Map<String, dynamic>) data = decoded;
     } catch (_) {}
     if (status >= 200 && status < 300 && data['ok'] == true) return data;
-    final msg = (data['error'] as String?) ?? 'Server se ghalat jawab aaya ($status).';
+    final msg = (data['error'] as String?) ?? 'The server sent an invalid response ($status).';
     if (status == 401 && hadToken) onUnauthorized?.call();
     throw ApiException(msg, status: status, code: data['code'] as String?);
   }
@@ -95,7 +95,7 @@ class Api {
   Future<Map<String, dynamic>> _send(String method, String path,
       {Map<String, String>? query, Map<String, dynamic>? body, Duration? timeout}) async {
     if (!ServerConfig.isConfigured) {
-      throw ApiException('App ki setting adhoori hai. Developer se rabta karein.');
+      throw ApiException('The app setting is incomplete. Contact the developer.');
     }
     final to = timeout ?? _timeout;
     final req = http.Request(method, _uri(path, query));
@@ -124,7 +124,7 @@ class Api {
   /// GET jis ka jawab PDF bhi ho sakta hai (bytes) ya JSON (ok/error). Bari file ke liye lamba timeout.
   Future<ApiFile> getFile(String path, {Map<String, String>? query}) async {
     if (!ServerConfig.isConfigured) {
-      throw ApiException('App ki setting adhoori hai. Developer se rabta karein.');
+      throw ApiException('The app setting is incomplete. Contact the developer.');
     }
     const to = Duration(seconds: 90);
     final req = http.Request('GET', _uri(path, query));
@@ -159,7 +159,7 @@ class Api {
     String contentType = 'application/pdf',
   }) async {
     if (!ServerConfig.isConfigured) {
-      throw ApiException('App ki setting adhoori hai. Developer se rabta karein.');
+      throw ApiException('The app setting is incomplete. Contact the developer.');
     }
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     cancel?._client = client;
@@ -199,13 +199,13 @@ class Api {
     } on ApiException {
       rethrow;
     } on TimeoutException {
-      if (cancel?.cancelled == true) throw ApiException('Upload rok diya gaya.', code: 'cancelled');
-      throw ApiException('Upload mein bohat der lag gayi. Net check karke dobara koshish karein.');
+      if (cancel?.cancelled == true) throw ApiException('Upload stopped.', code: 'cancelled');
+      throw ApiException('The upload took too long. Check your internet and try again.');
     } on FileSystemException {
-      throw ApiException('Phone se file parh nahi saka. File dobara chunein.');
+      throw ApiException('Could not read the file from the phone. Choose the file again.');
     } on IOException {
-      if (cancel?.cancelled == true) throw ApiException('Upload rok diya gaya.', code: 'cancelled');
-      throw ApiException('Net toot gaya, upload poora nahi hua. Net check karke dobara koshish karein.');
+      if (cancel?.cancelled == true) throw ApiException('Upload stopped.', code: 'cancelled');
+      throw ApiException('The connection dropped and the upload did not finish. Check your internet and try again.');
     } finally {
       client.close(force: true);
     }

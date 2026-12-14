@@ -80,13 +80,13 @@ class _SubjectsSheetState extends State<SubjectsSheet> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('"${sub.name}" hata dein?'),
-        content: const Text('Is subject ki saari kitabein aur sawal bhi hat jayenge. Yeh wapas nahi ho sakta.'),
+        title: Text('Delete "${sub.name}"?'),
+        content: const Text('All books and questions of this subject will also be deleted. This cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Haan, hata dein', style: TextStyle(color: AppColors.danger)),
+            child: const Text('Yes, delete', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -128,7 +128,7 @@ class _SubjectsSheetState extends State<SubjectsSheet> {
                       enabled: !_busy,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _add(),
-                      decoration: const InputDecoration(labelText: 'Naya subject (jaise Biology)'),
+                      decoration: const InputDecoration(labelText: 'New subject (e.g. Biology)'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -149,14 +149,14 @@ class _SubjectsSheetState extends State<SubjectsSheet> {
               else if (_items.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text('Abhi koi subject nahi. Upar se banayein.', style: TextStyle(color: AppColors.muted)),
+                  child: Text('No subjects yet. Create one above.', style: TextStyle(color: AppColors.muted)),
                 )
               else
                 for (final sub in _items)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(sub.name),
-                    subtitle: Text('${sub.nQuestions} sawal'),
+                    subtitle: Text('${sub.nQuestions} questions'),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline, color: AppColors.danger),
                       onPressed: _busy ? null : () => _delete(sub),

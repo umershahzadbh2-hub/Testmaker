@@ -88,17 +88,17 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> with Widget
                           children: [
                             Text(
                               !available
-                                  ? 'Is app mein push shamil nahi'
-                                  : (_allowed ? 'Notification chalu hain' : 'Notification band hain'),
+                                  ? 'Push is not included in this app'
+                                  : (_allowed ? 'Notifications are on' : 'Notifications are off'),
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             const SizedBox(height: 4),
                             Text(
                               !available
-                                  ? 'Yeh APK Firebase ke bagair bani hai. App theek chalti hai, bas sawal tayyar hone ki ittila nahi aayegi.'
+                                  ? 'This APK was built without Firebase. The app works fine, but you will not get alerts when questions are ready.'
                                   : (_allowed
-                                      ? 'Sawal banne ka kaam khatam ya ruk jaye to phone par ittila aayegi, chahe app band ho.'
-                                      : 'Sawal tayyar hone ki ittila nahi aayegi. Kaam phir bhi chalta rahega; app khol kar progress dekh sakte hain.'),
+                                      ? 'You will get an alert on your phone when a question-generating job finishes or stops, even if the app is closed.'
+                                      : 'You will not get alerts when questions are ready. Jobs keep running; open the app to see progress.'),
                               style: const TextStyle(color: AppColors.muted, fontSize: 13),
                             ),
                           ],
@@ -112,28 +112,28 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> with Widget
             FilledButton.icon(
               onPressed: _busy ? null : _enable,
               icon: const Icon(Icons.notifications_active_rounded),
-              label: const Text('Notification chalu karein'),
+              label: const Text('Turn on notifications'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             ),
           ],
           const SizedBox(height: 20),
-          Text('Ittila time par na aaye to', style: Theme.of(context).textTheme.titleMedium),
+          Text('If alerts do not arrive on time', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Kuch phones (Xiaomi, Oppo, Vivo, Realme, Samsung, Huawei) battery bachane ke liye band app ki ittila rok dete hain. Yeh karein:',
+                  'Some phones (Xiaomi, Oppo, Vivo, Realme, Samsung, Huawei) block alerts from closed apps to save battery. Do this:',
                   style: TextStyle(height: 1.4),
                 ),
                 const SizedBox(height: 10),
                 for (final step in const [
-                  'App ki settings kholein (neeche button).',
-                  'Battery par jayein aur "Unrestricted" / "Koi pabandi nahi" chunein.',
-                  'Xiaomi/Oppo/Vivo: "Autostart" ya "Background mein chalne dein" on karein.',
-                  'Recent apps mein is app par lock (taala) laga dein, taake saaf na ho.',
-                  'Notification mein "Kaam ke updates" ko on rakhein aur Importance "High" rakhein.',
+                  'Open the app settings (button below).',
+                  'Go to Battery and choose "Unrestricted" / "No restrictions".',
+                  'Xiaomi/Oppo/Vivo: turn on "Autostart" or "Allow background activity".',
+                  'In Recent apps, lock this app so it is not cleared.',
+                  'In Notifications, keep "Job updates" on and set Importance to "High".',
                 ])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -153,7 +153,7 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> with Widget
                     OutlinedButton.icon(
                       onPressed: () => AppSettings.openAppSettings(type: AppSettingsType.settings),
                       icon: const Icon(Icons.battery_charging_full_rounded),
-                      label: const Text('App ki settings'),
+                      label: const Text('App settings'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => AppSettings.openAppSettings(type: AppSettingsType.notification),

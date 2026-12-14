@@ -120,7 +120,7 @@ class _ServerDialogState extends State<_ServerDialog> {
         if (ServerConfig.hasOverride)
           TextButton(onPressed: _busy ? null : _reset, child: Text(tr('Default', 'Default'))),
         TextButton(onPressed: _busy ? null : _test, child: Text(tr('Test', 'Test'))),
-        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: Text(tr('Rehne dein', 'Cancel'))),
+        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: Text(tr('Cancel', 'Cancel'))),
         FilledButton(onPressed: _busy ? null : _save, child: Text(tr('Save', 'Save'))),
       ],
     );

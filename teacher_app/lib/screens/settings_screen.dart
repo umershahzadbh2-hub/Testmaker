@@ -60,7 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: Text(tr('Net band par dikhne wali purani lists hat jayengi. Login, downloads aur sawal/papers server par waise hi rehte hain.',
             'Saved offline lists will be removed. Your login, downloads, questions and papers are not affected.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Nahi', 'No'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('No', 'No'))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Haan, saaf karein', 'Yes, clear'))),
         ],
       ),
@@ -102,38 +102,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  const Icon(Icons.language_rounded, color: AppColors.navy),
-                  const SizedBox(width: 12),
-                  Text(tr('Zaban', 'Language')),
-                ]),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment<String>(value: 'ur', label: Text('Roman Urdu')),
-                      ButtonSegment<String>(value: 'en', label: Text('English')),
-                    ],
-                    selected: {s.lang},
-                    onSelectionChanged: (v) => _setLang(v.first),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  tr('Kitab/sawal ka Urdu text hamesha Nastaleeq mein rehta hai. Server ke kuch messages Roman Urdu mein hi aate hain.',
-                      'Urdu text of books/questions always stays in Nastaleeq. Some server messages stay in Roman Urdu.'),
-                  style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.35),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
           _tile(Icons.notifications_rounded, tr('Notifications aur battery help', 'Notifications and battery help'),
               onTap: () => _go(const NotifySettingsScreen())),
           const SizedBox(height: 12),

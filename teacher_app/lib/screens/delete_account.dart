@@ -30,24 +30,24 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final s = AppScope.of(context);
     final nav = Navigator.of(context);
     if (_confirm.text.trim() != s.username) {
-      setState(() => _error = 'Tasdeeq ke liye apna username "${s.username}" bilkul waisa likhein.');
+      setState(() => _error = 'To confirm, type your username "${s.username}" exactly.');
       return;
     }
     if (_pass.text.isEmpty) {
-      setState(() => _error = 'Apna password likhein.');
+      setState(() => _error = 'Enter your password.');
       return;
     }
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Akhri tasdeeq'),
-        content: const Text('Yeh kaam wapas nahi ho sakta. Kya aap waqai account delete karna chahte hain?'),
+        title: const Text('Final confirmation'),
+        content: const Text('This cannot be undone. Do you really want to delete your account?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Haan, delete karein'),
+            child: const Text('Yes, delete'),
           ),
         ],
       ),
@@ -72,7 +72,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final s = AppScope.of(context);
     final admin = s.isAdmin;
     return Scaffold(
-      appBar: AppBar(title: const Text('Account delete')),
+      appBar: AppBar(title: const Text('Delete account')),
       body: CenteredForm(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,19 +84,19 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                   const Row(children: [
                     Icon(Icons.warning_amber_rounded, color: AppColors.danger),
                     SizedBox(width: 8),
-                    Text('Dhyan se parhein', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text('Please read carefully', style: TextStyle(fontWeight: FontWeight.w700)),
                   ]),
                   const SizedBox(height: 10),
                   Text(
                     admin
-                        ? 'Agar aap school ke akele admin hain to POORA school hamesha ke liye mit jayega: sab teachers, kitabein (PDF), '
-                            'sawal, papers aur logo. Agar school mein doosra admin bhi hai to sirf aap ka account saaf hoga.'
-                        : 'Aap ka username, naam, password aur notification token saaf ho jayega aur login hamesha ke liye band. '
-                            'School ki kitabein, sawal aur papers school ke paas rehte hain.',
+                        ? 'If you are the only admin of the school, the WHOLE school will be deleted forever: all teachers, books (PDFs), '
+                            'questions, papers and logo. If the school has another admin, only your account is removed.'
+                        : 'Your username, name, password and notification token will be erased and login will be disabled permanently. '
+                            'The school books, questions and papers stay with the school.',
                     style: const TextStyle(height: 1.45),
                   ),
                   const SizedBox(height: 8),
-                  const Text('Chal raha sawal-banane ka kaam ho to pehle usay khatam ya cancel karein.',
+                  const Text('If a question-generating job is running, finish or cancel it first.',
                       style: TextStyle(color: AppColors.muted, fontSize: 13)),
                 ],
               ),
@@ -106,7 +106,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               controller: _confirm,
               enabled: !_busy,
               autocorrect: false,
-              decoration: InputDecoration(labelText: 'Tasdeeq: apna username likhein (${s.username})', prefixIcon: const Icon(Icons.person_outline)),
+              decoration: InputDecoration(labelText: 'Confirm: type your username (${s.username})', prefixIcon: const Icon(Icons.person_outline)),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -125,7 +125,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               icon: _busy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                   : const Icon(Icons.delete_forever_rounded),
-              label: const Text('Account delete karein'),
+              label: const Text('Delete account'),
               style: FilledButton.styleFrom(backgroundColor: AppColors.danger, minimumSize: const Size.fromHeight(48)),
             ),
           ],

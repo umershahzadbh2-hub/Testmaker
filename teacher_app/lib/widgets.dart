@@ -122,11 +122,11 @@ class ErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     return EmptyState(
       icon: Icons.cloud_off_rounded,
-      title: tr('Kuch masla aa gaya'),
+      title: tr('Something went wrong'),
       message: message,
       action: onRetry == null
           ? null
-          : OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(tr('Dobara koshish'))),
+          : OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(tr('Try again'))),
     );
   }
 }
@@ -168,7 +168,7 @@ class CenteredForm extends StatelessWidget {
 
 /// Net band par purana data dikhate waqt upar ki patti.
 class OfflineBanner extends StatelessWidget {
-  const OfflineBanner({super.key, this.message = 'Net nahi hai. Purana data dikha rahe hain.'});
+  const OfflineBanner({super.key, this.message = 'You are offline. Showing saved data.'});
   final String message;
 
   @override

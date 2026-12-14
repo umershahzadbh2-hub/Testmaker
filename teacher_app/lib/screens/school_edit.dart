@@ -65,15 +65,15 @@ class _SchoolEditScreenState extends State<SchoolEditScreen> {
       if (res == null || res.files.isEmpty) return;
       final f = res.files.single;
       if (f.path == null) {
-        setState(() => _error = 'Yeh tasveer phone se nahi khul saki. Koi dusri jagah se chunein.');
+        setState(() => _error = 'This image could not be opened from your phone. Choose it from another location.');
         return;
       }
       if (_mime(f.name) == null) {
-        setState(() => _error = 'Sirf PNG, JPG ya WebP logo chunein.');
+        setState(() => _error = 'Choose a PNG, JPG or WebP logo only.');
         return;
       }
       if (f.size > _kMaxLogoBytes) {
-        setState(() => _error = 'Logo ${fmtBytes(f.size)} ka hai. 2 MB se chhota logo chunein.');
+        setState(() => _error = 'The logo is ${fmtBytes(f.size)}. Choose a logo smaller than 2 MB.');
         return;
       }
       setState(() {
@@ -82,14 +82,14 @@ class _SchoolEditScreenState extends State<SchoolEditScreen> {
         _error = null;
       });
     } catch (_) {
-      setState(() => _error = 'Tasveer chunne mein masla aaya. Dobara koshish karein.');
+      setState(() => _error = 'There was a problem choosing the image. Please try again.');
     }
   }
 
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'School ka naam likhna zaroori hai.');
+      setState(() => _error = 'The school name is required.');
       return;
     }
     final nav = Navigator.of(context);
@@ -112,7 +112,7 @@ class _SchoolEditScreenState extends State<SchoolEditScreen> {
         r = await _s.api.post('school/', body: {...fields, if (_clearLogo) 'clear_logo': true});
       }
       await _s.applyMe(Map<String, dynamic>.from(r['me'] as Map));
-      messenger.showSnackBar(const SnackBar(content: Text('School ki maloomat save ho gayin.')));
+      messenger.showSnackBar(const SnackBar(content: Text('School details saved.')));
       nav.pop();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -143,7 +143,7 @@ class _SchoolEditScreenState extends State<SchoolEditScreen> {
   Widget build(BuildContext context) {
     final hasLogo = _logo != null || (_s.logoUrl.isNotEmpty && !_clearLogo);
     return Scaffold(
-      appBar: AppBar(title: const Text('School ki maloomat')),
+      appBar: AppBar(title: const Text('School details')),
       body: CenteredForm(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -159,7 +159,7 @@ class _SchoolEditScreenState extends State<SchoolEditScreen> {
                       OutlinedButton.icon(
                         onPressed: _busy ? null : _pick,
                         icon: const Icon(Icons.image_outlined),
-                        label: Text(hasLogo ? 'Logo badlein' : 'Logo chunein'),
+                        label: Text(hasLogo ? 'Change logo' : 'Choose logo'),
                       ),
                       if (hasLogo)
                         TextButton(
@@ -169,9 +169,9 @@ class _SchoolEditScreenState extends State<SchoolEditScreen> {
                                     _logo = null;
                                     _clearLogo = true;
                                   }),
-                          child: const Text('Logo hatayein'),
+                          child: const Text('Remove logo'),
                         ),
-                      const Text('PNG, JPG ya WebP, 2 MB tak. Paper ke upar chhapta hai.',
+                      const Text('PNG, JPG or WebP, up to 2 MB. Printed at the top of the paper.',
                           style: TextStyle(color: AppColors.muted, fontSize: 12)),
                     ],
                   ),
@@ -184,14 +184,14 @@ class _SchoolEditScreenState extends State<SchoolEditScreen> {
               enabled: !_busy,
               maxLength: 150,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'School / Institute ka naam', prefixIcon: Icon(Icons.apartment_rounded)),
+              decoration: const InputDecoration(labelText: 'School / Institute name', prefixIcon: Icon(Icons.apartment_rounded)),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _address,
               enabled: !_busy,
               maxLength: 200,
-              decoration: const InputDecoration(labelText: 'Pata', prefixIcon: Icon(Icons.place_outlined)),
+              decoration: const InputDecoration(labelText: 'Address', prefixIcon: Icon(Icons.place_outlined)),
             ),
             const SizedBox(height: 8),
             TextField(

@@ -173,11 +173,11 @@ class JobInfo {
 String jobStatusLabel(String s) {
   switch (s) {
     case 'queued':
-      return 'Intezar mein';
+      return 'Waiting';
     case 'running':
-      return 'Chal rahi hai';
+      return 'Running';
     case 'done':
-      return 'Mukammal';
+      return 'Done';
     case 'failed':
       return 'Fail';
     case 'cancelled':

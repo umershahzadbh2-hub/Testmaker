@@ -24,7 +24,7 @@ Future<void> showPaperOutputs(BuildContext context, PaperInfo paper) {
           ListTile(
             leading: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.navy),
             title: const Text('Paper (PDF)'),
-            subtitle: const Text('Print ya share'),
+            subtitle: const Text('Print or share'),
             onTap: () {
               Navigator.pop(ctx);
               _run(context, paper, 'paper');
@@ -33,7 +33,7 @@ Future<void> showPaperOutputs(BuildContext context, PaperInfo paper) {
           ListTile(
             leading: const Icon(Icons.key_rounded, color: AppColors.ok),
             title: const Text('Answer key'),
-            subtitle: const Text('Sahi jawab ke sath'),
+            subtitle: const Text('With correct answers'),
             onTap: () {
               Navigator.pop(ctx);
               _run(context, paper, 'key');
@@ -42,7 +42,7 @@ Future<void> showPaperOutputs(BuildContext context, PaperInfo paper) {
           ListTile(
             leading: const Icon(Icons.table_rows_rounded, color: AppColors.orange),
             title: const Text('Award list'),
-            subtitle: const Text('Number likhne ki sheet'),
+            subtitle: const Text('Marks entry sheet'),
             onTap: () {
               Navigator.pop(ctx);
               _award(context, paper);
@@ -77,16 +77,16 @@ Future<void> _award(BuildContext context, PaperInfo paper) async {
       content: TextField(
         controller: ctl,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(labelText: 'Kitni rows? (1 se 100)'),
+        decoration: const InputDecoration(labelText: 'How many rows? (1 to 100)'),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Nahi')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('No')),
         TextButton(
           onPressed: () {
             final n = int.tryParse(ctl.text.trim());
             Navigator.pop(ctx, n == null ? 40 : n.clamp(1, 100).toInt());
           },
-          child: const Text('Kholein'),
+          child: const Text('Open'),
         ),
       ],
     ),
@@ -152,13 +152,13 @@ Future<void> _run(BuildContext context, PaperInfo paper, String type) async {
       offlineCopy = true;
     } else {
       nav.pop();
-      _snack(context, e is ApiException ? e.message : 'PDF nahi ban saka. Dobara koshish karein.');
+      _snack(context, e is ApiException ? e.message : 'The PDF could not be made. Please try again.');
       return;
     }
   }
   nav.pop();
   if (file == null || !context.mounted) return;
-  if (offlineCopy) _snack(context, 'Net nahi hai. Pichli save ki hui PDF khol rahe hain (paper badla ho to purani ho sakti hai).');
+  if (offlineCopy) _snack(context, 'You are offline. Opening the previously saved PDF (it may be outdated if the paper changed).');
   await showPdfActions(context, file, paper.title);
 }
 
@@ -173,7 +173,7 @@ Future<void> showPdfActions(BuildContext context, File file, String title) {
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text('PDF phone mein save ho gayi. Net ke baghair bhi khul jayegi.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+            child: Text('PDF saved on your phone. It opens without internet.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
           ),
           ListTile(
             leading: const Icon(Icons.print_rounded, color: AppColors.navy),
@@ -184,7 +184,7 @@ Future<void> showPdfActions(BuildContext context, File file, String title) {
                 final bytes = await file.readAsBytes();
                 await Printing.layoutPdf(name: title, onLayout: (_) async => bytes);
               } catch (_) {
-                _snack(context, 'Print shuru nahi ho saka. Dobara koshish karein.');
+                _snack(context, 'Printing could not start. Please try again.');
               }
             },
           ),
@@ -196,7 +196,7 @@ Future<void> showPdfActions(BuildContext context, File file, String title) {
               try {
                 await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf')], subject: title);
               } catch (_) {
-                _snack(context, 'Share nahi ho saka. Dobara koshish karein.');
+                _snack(context, 'Sharing failed. Please try again.');
               }
             },
           ),

@@ -77,13 +77,13 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
       if (res == null || res.files.isEmpty) return;
       final f = res.files.single;
       if (f.path == null) {
-        setState(() => _error = 'Yeh file phone se nahi khul saki. Koi dusri jagah se chunein.');
+        setState(() => _error = 'This file could not be opened from your phone. Choose it from another location.');
         return;
       }
       if (f.size > kMaxPdfBytes) {
         setState(() {
           _file = null;
-          _error = 'Yeh PDF ${fmtBytes(f.size)} ki hai. Sirf ${kMaxPdfBytes ~/ (1024 * 1024)} MB tak ki PDF upload ho sakti hai.';
+          _error = 'This PDF is ${fmtBytes(f.size)}. Only PDFs up to ${kMaxPdfBytes ~/ (1024 * 1024)} MB can be uploaded.';
         });
         return;
       }
@@ -95,22 +95,22 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
         }
       });
     } catch (_) {
-      setState(() => _error = 'File chunne mein masla aaya. Dobara koshish karein.');
+      setState(() => _error = 'There was a problem choosing the file. Please try again.');
     }
   }
 
   Future<void> _upload() async {
     final f = _file;
     if (_sid == null) {
-      setState(() => _error = 'Pehle subject chunein.');
+      setState(() => _error = 'Choose a subject first.');
       return;
     }
     if (_title.text.trim().isEmpty) {
-      setState(() => _error = 'Kitab ka naam likhein.');
+      setState(() => _error = 'Enter the book name.');
       return;
     }
     if (f == null || f.path == null) {
-      setState(() => _error = 'Pehle PDF chunein.');
+      setState(() => _error = 'Choose a PDF first.');
       return;
     }
     final cancel = CancelToken();
@@ -148,12 +148,12 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
       return Row(
         children: [
           Expanded(child: Text(_subjectsError!, style: const TextStyle(color: AppColors.danger))),
-          TextButton(onPressed: _loadSubjects, child: const Text('Dobara')),
+          TextButton(onPressed: _loadSubjects, child: const Text('Again')),
         ],
       );
     }
     if (_subjects.isEmpty) {
-      return const Text('Abhi koi subject nahi. Pehle Books tab mein "Subjects" se subject banayein.',
+      return const Text('No subjects yet. First create a subject from "Subjects" in the Books tab.',
           style: TextStyle(color: AppColors.muted));
     }
     return Wrap(
@@ -176,7 +176,7 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Kitab upload')),
+        appBar: AppBar(title: const Text('Upload book')),
         body: CenteredForm(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -189,7 +189,7 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
                 controller: _title,
                 enabled: !_busy,
                 textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(labelText: 'Kitab ka naam', prefixIcon: Icon(Icons.title)),
+                decoration: const InputDecoration(labelText: 'Book name', prefixIcon: Icon(Icons.title)),
               ),
               const SizedBox(height: 18),
               AppCard(
@@ -202,9 +202,9 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(f == null ? 'PDF chunein' : f.name,
+                          Text(f == null ? 'Choose PDF' : f.name,
                               maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
-                          Text(f == null ? 'Zyada se zyada 50 MB, password ke baghair' : fmtBytes(f.size),
+                          Text(f == null ? 'Up to 50 MB, no password' : fmtBytes(f.size),
                               style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                         ],
                       ),
@@ -224,7 +224,7 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  _progress >= 1 ? 'Server par PDF check ho rahi hai...' : 'Upload ho raha hai: ${(_progress * 100).round()}%',
+                  _progress >= 1 ? 'Checking the PDF on the server...' : 'Uploading: ${(_progress * 100).round()}%',
                   style: const TextStyle(color: AppColors.muted),
                 ),
               ],
@@ -237,12 +237,12 @@ class _UploadBookScreenState extends State<UploadBookScreen> {
                 OutlinedButton(
                   onPressed: () => _cancel?.cancel(),
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                  child: const Text('Rok dein'),
+                  child: const Text('Stop'),
                 )
               else
                 FilledButton(
                   onPressed: _upload,
-                  child: Text(_error != null && f != null ? 'Dobara koshish karein' : 'Upload karein'),
+                  child: Text(_error != null && f != null ? 'Try again' : 'Upload'),
                 ),
             ],
           ),

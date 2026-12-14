@@ -91,11 +91,11 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('"${c.title}" hata dein?'),
-        content: const Text('Is chapter se bane sawal question bank mein rahenge, bas un ka chapter khali ho jayega.'),
+        title: Text('Delete "${c.title}"?'),
+        content: const Text('Questions made from this chapter stay in the question bank, but their chapter will be cleared.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, hata dein', style: TextStyle(color: AppColors.danger))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, delete', style: TextStyle(color: AppColors.danger))),
         ],
       ),
     );
@@ -122,7 +122,7 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Kitab ka page 1, PDF ke kaun se page par hai? Agar PDF mein pehle cover ya fehrist ke page hain to un ke baad ka number likhein. Nahi pata to 1 rehne dein.'),
+            const Text('On which PDF page does page 1 of the book appear? If the PDF starts with a cover or contents pages, enter the number after them. If you do not know, leave it as 1.'),
             const SizedBox(height: 12),
             TextField(
               controller: c,
@@ -132,8 +132,8 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Rehne dein')),
-          TextButton(onPressed: () => Navigator.pop(ctx, int.tryParse(c.text.trim()) ?? 1), child: const Text('Chapters dhoondhein')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, int.tryParse(c.text.trim()) ?? 1), child: const Text('Find chapters')),
         ],
       ),
     );
@@ -153,9 +153,9 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Chapters nahi mile'),
-            content: Text(msg.isEmpty ? 'Chapters khud nahi mile. "Chapter add" se khud likh lein.' : msg),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Theek hai'))],
+            title: const Text('No chapters found'),
+            content: Text(msg.isEmpty ? 'Chapters could not be found automatically. Use "Add chapter" to write them yourself.' : msg),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
           ),
         );
         return;
@@ -172,7 +172,7 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
       if (saved == true) {
         _s.libraryChanged();
         await _load();
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chapters save ho gaye.')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chapters saved.')));
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errText(e))));
@@ -199,10 +199,10 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
                       height: 420,
                       child: EmptyState(
                         icon: Icons.bookmarks_outlined,
-                        title: 'Abhi koi chapter nahi',
+                        title: 'No chapters yet',
                         message: admin
-                            ? 'Auto-detect se chapters nikalein ya khud add karein.'
-                            : 'School admin ne is kitab ke chapters abhi set nahi kiye.',
+                            ? 'Find chapters with auto-detect or add them yourself.'
+                            : 'The school admin has not set chapters for this book yet.',
                         action: admin
                             ? FilledButton.icon(
                                 onPressed: _busy ? null : _detect,
@@ -250,8 +250,8 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
                               enabled: !_busy,
                               onSelected: (v) => v == 'edit' ? _openEditor(chapter: c) : _delete(c),
                               itemBuilder: (_) => const [
-                                PopupMenuItem(value: 'edit', child: Text('Theek karein')),
-                                PopupMenuItem(value: 'delete', child: Text('Hata dein')),
+                                PopupMenuItem(value: 'edit', child: Text('Edit')),
+                                PopupMenuItem(value: 'delete', child: Text('Delete')),
                               ],
                             ),
                         ],
@@ -296,7 +296,7 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
               backgroundColor: AppColors.orange,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
-              label: const Text('Chapter add'),
+              label: const Text('Add chapter'),
             )
           : null,
       body: Stack(
@@ -340,7 +340,7 @@ class _DetectPreviewScreenState extends State<DetectPreviewScreen> {
   String? _clash() {
     for (var i = 0; i + 1 < _items.length; i++) {
       final a = _items[i], b = _items[i + 1];
-      if (b.start <= a.end) return '"${a.title}" (pages ${a.start}-${a.end}) aur "${b.title}" (pages ${b.start}-${b.end}) ke pages takra rahe hain.';
+      if (b.start <= a.end) return '"${a.title}" (pages ${a.start}-${a.end}) and "${b.title}" (pages ${b.start}-${b.end}) overlap.';
     }
     return null;
   }
@@ -371,19 +371,19 @@ class _DetectPreviewScreenState extends State<DetectPreviewScreen> {
       return;
     }
     if (_items.isEmpty) {
-      setState(() => _error = 'Kam az kam ek chapter chahiye.');
+      setState(() => _error = 'At least one chapter is required.');
       return;
     }
     if (widget.existingCount > 0) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Purane chapters badal dein?'),
-          content: Text('Maujooda ${widget.existingCount} chapters hat jayenge aur in se badal jayenge. '
-              'Purane chapters se jude sawal rahenge, bas un ka chapter khali ho jayega.'),
+          title: const Text('Replace the old chapters?'),
+          content: Text('The existing ${widget.existingCount} chapters will be removed and replaced by these. '
+              'Questions linked to the old chapters stay, but their chapter will be cleared.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, badal dein')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, replace')),
           ],
         ),
       );
@@ -414,7 +414,7 @@ class _DetectPreviewScreenState extends State<DetectPreviewScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Mile hue chapters')),
+        appBar: AppBar(title: const Text('Chapters found')),
         body: Column(
           children: [
             Expanded(
@@ -439,7 +439,7 @@ class _DetectPreviewScreenState extends State<DetectPreviewScreen> {
                       const SizedBox(height: 4),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text('Abhi kuch save nahi hua. Dekh lein, zarurat ho to theek karein, phir "Sab save karein" dabayein.',
+                        child: Text('Nothing is saved yet. Review them, edit if needed, then tap "Save all".',
                             style: TextStyle(color: AppColors.muted)),
                       ),
                       for (final c in _items)
@@ -492,7 +492,7 @@ class _DetectPreviewScreenState extends State<DetectPreviewScreen> {
                       onPressed: _busy ? null : _save,
                       child: _busy
                           ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                          : Text('Sab save karein (${_items.length})'),
+                          : Text('Save all (${_items.length})'),
                     ),
                   ],
                 ),

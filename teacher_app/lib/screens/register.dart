@@ -35,11 +35,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final state = AppScope.of(context);
     final nav = Navigator.of(context);
     if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
-      setState(() => _error = 'Username aur password likhein.');
+      setState(() => _error = 'Enter username and password.');
       return;
     }
     if (_pass.text != _pass2.text) {
-      setState(() => _error = 'Dono password ek jaise nahi hain.');
+      setState(() => _error = 'The two passwords do not match.');
       return;
     }
     setState(() {
@@ -59,20 +59,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Naya account')),
+      appBar: AppBar(title: const Text('New account')),
       body: SafeArea(
         child: CenteredForm(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('School admin ka account banayein. Teachers ko baad mein aap khud add karenge.',
+              const Text('Create the school admin account. You can add teachers later.',
                   style: TextStyle(color: AppColors.muted)),
               const SizedBox(height: 20),
               TextField(
                 controller: _school,
                 enabled: !_busy,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'School ka naam', prefixIcon: Icon(Icons.apartment_outlined)),
+                decoration: const InputDecoration(labelText: 'School name', prefixIcon: Icon(Icons.apartment_outlined)),
               ),
               const SizedBox(height: 14),
               TextField(
@@ -89,7 +89,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 obscureText: _hide,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: 'Password (kam az kam 8 huroof)',
+                  labelText: 'Password (at least 8 characters)',
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
@@ -103,7 +103,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 enabled: !_busy,
                 obscureText: _hide,
                 onSubmitted: (_) => _submit(),
-                decoration: const InputDecoration(labelText: 'Password dobara', prefixIcon: Icon(Icons.lock_outline)),
+                decoration: const InputDecoration(labelText: 'Repeat password', prefixIcon: Icon(Icons.lock_outline)),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
@@ -115,7 +115,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: _busy
                     ? const SizedBox(
                         width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                    : const Text('Account banayein'),
+                    : const Text('Create account'),
               ),
             ],
           ),

@@ -63,13 +63,13 @@ class _TeachersScreenState extends State<TeachersScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(active ? 'Account band karein?' : 'Account dobara chalu karein?'),
+        title: Text(active ? 'Deactivate account?' : 'Reactivate account?'),
         content: Text(active
-            ? '$name login nahi kar sakega aur us ke phone par alert band ho jayenge. Us ka kaam (sawal, papers) mehfooz rehta hai.'
-            : '$name dobara login kar sakega.'),
+            ? '$name will not be able to log in and alerts to their phone will stop. Their work (questions, papers) stays safe.'
+            : '$name will be able to log in again.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(active ? 'Haan, band karein' : 'Haan, chalu karein')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(active ? 'Yes, deactivate' : 'Yes, reactivate')),
         ],
       ),
     );
@@ -100,17 +100,17 @@ class _TeachersScreenState extends State<TeachersScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.check_circle_rounded, color: AppColors.ok, size: 36),
-        title: const Text('Teacher ka account ban gaya'),
+        title: const Text('Teacher account created'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Yeh username aur aarzi password teacher ko de dein. Password yahan dobara nahi dikhega.'),
+            const Text('Give this username and temporary password to the teacher. The password will not be shown here again.'),
             const SizedBox(height: 12),
             SelectableText('Username: ${created['username']}\nPassword: ${created['password']}',
                 style: const TextStyle(fontWeight: FontWeight.w600, height: 1.5)),
             const SizedBox(height: 8),
-            const Text('Teacher ko pehli dafa login par password badalne ko kaha jayega.',
+            const Text('The teacher will be asked to change the password at first login.',
                 style: TextStyle(color: AppColors.muted, fontSize: 12)),
           ],
         ),
@@ -118,11 +118,11 @@ class _TeachersScreenState extends State<TeachersScreen> {
           TextButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: 'Username: ${created['username']}\nPassword: ${created['password']}'));
-              ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Copy ho gaya.')));
+              ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Copied.')));
             },
             child: const Text('Copy'),
           ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Theek hai')),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
         ],
       ),
     );
@@ -153,7 +153,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
             if (_items.length <= 1)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
-                child: Text('Abhi koi teacher nahi. "Naya teacher" dabayein.',
+                child: Text('No teachers yet. Tap "New teacher".',
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
               ),
           ],
@@ -166,7 +166,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _offline ? null : _add,
         icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text('Naya teacher'),
+        label: const Text('New teacher'),
       ),
     );
   }
@@ -190,13 +190,13 @@ class _TeachersScreenState extends State<TeachersScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(isMe ? '$name (aap)' : name, style: Theme.of(context).textTheme.titleSmall),
+                Text(isMe ? '$name (you)' : name, style: Theme.of(context).textTheme.titleSmall),
                 Text('@${t['username']}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   _chip(isAdmin ? 'Admin' : 'Teacher', const Color(0xFFFFE3C7)),
-                  if (!active) _chip('Band', const Color(0xFFFBE0E0)),
-                  if (t['must_change_password'] == true) _chip('Aarzi password', const Color(0xFFE8EEF9)),
+                  if (!active) _chip('Inactive', const Color(0xFFFBE0E0)),
+                  if (t['must_change_password'] == true) _chip('Temporary password', const Color(0xFFE8EEF9)),
                 ]),
               ],
             ),
@@ -219,7 +219,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
       );
 }
 
-/// Naya teacher: username, naam, aarzi password (khud likhein ya "Banayein").
+/// Naya teacher: username, naam, aarzi password (khud likhein ya "Create").
 class _AddTeacherSheet extends StatefulWidget {
   const _AddTeacherSheet({required this.state});
   final AppState state;
@@ -257,7 +257,7 @@ class _AddTeacherSheetState extends State<_AddTeacherSheet> {
     final user = _user.text.trim();
     final pass = _pass.text;
     if (user.isEmpty || pass.isEmpty) {
-      setState(() => _error = 'Username aur aarzi password likhein.');
+      setState(() => _error = 'Enter a username and temporary password.');
       return;
     }
     setState(() {
@@ -283,7 +283,7 @@ class _AddTeacherSheetState extends State<_AddTeacherSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Naya teacher', style: Theme.of(context).textTheme.titleLarge),
+            Text('New teacher', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 14),
             TextField(
               controller: _user,
@@ -298,7 +298,7 @@ class _AddTeacherSheetState extends State<_AddTeacherSheet> {
               enabled: !_busy,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(labelText: 'Teacher ka naam (optional)', prefixIcon: Icon(Icons.badge_outlined)),
+              decoration: const InputDecoration(labelText: 'Teacher name (optional)', prefixIcon: Icon(Icons.badge_outlined)),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -306,9 +306,9 @@ class _AddTeacherSheetState extends State<_AddTeacherSheet> {
               enabled: !_busy,
               autocorrect: false,
               decoration: InputDecoration(
-                labelText: 'Aarzi password',
+                labelText: 'Temporary password',
                 prefixIcon: const Icon(Icons.lock_outline),
-                suffixIcon: TextButton(onPressed: _busy ? null : _generate, child: const Text('Banayein')),
+                suffixIcon: TextButton(onPressed: _busy ? null : _generate, child: const Text('Create')),
               ),
             ),
             if (_error != null) ...[
@@ -320,7 +320,7 @@ class _AddTeacherSheetState extends State<_AddTeacherSheet> {
               onPressed: _busy ? null : _save,
               child: _busy
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                  : const Text('Account banayein'),
+                  : const Text('Create account'),
             ),
           ],
         ),

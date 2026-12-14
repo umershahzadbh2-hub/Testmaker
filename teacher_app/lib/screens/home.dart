@@ -96,7 +96,7 @@ class _HomeTabState extends State<HomeTab> {
           ],
         );
       }
-      return ErrorState(message: _error ?? 'Data nahi mila.', onRetry: _load);
+      return ErrorState(message: _error ?? 'No data found.', onRetry: _load);
     }
 
     int n(String k) => asInt(d[k]);
@@ -106,7 +106,7 @@ class _HomeTabState extends State<HomeTab> {
     final recent = ((d['recent_papers'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     final left = d['jobs_left'];
     final maxJobs = asInt(d['max_jobs_per_day']);
-    final quota = left == null ? 'Koi had nahi' : '${asInt(left)} / $maxJobs';
+    final quota = left == null ? 'No limit' : '${asInt(left)} / $maxJobs';
     final s = AppScope.of(context);
 
     return RefreshIndicator(
@@ -135,13 +135,13 @@ class _HomeTabState extends State<HomeTab> {
                   children: [
                     cell(StatCard(icon: Icons.menu_book_rounded, label: tr('Books'), value: '${n('books')}')),
                     cell(StatCard(
-                        icon: Icons.check_circle_rounded, label: tr('Approved sawal'), value: '${n('approved')}', color: AppColors.ok)),
+                        icon: Icons.check_circle_rounded, label: tr('Approved questions'), value: '${n('approved')}', color: AppColors.ok)),
                     cell(StatCard(
-                        icon: Icons.rate_review_rounded, label: tr('Review baqi'), value: '${n('pending')}', color: AppColors.orange)),
+                        icon: Icons.rate_review_rounded, label: tr('Pending review'), value: '${n('pending')}', color: AppColors.orange)),
                     cell(StatCard(icon: Icons.description_rounded, label: tr('Papers'), value: '${n('papers')}')),
                     cell(StatCard(
-                        icon: Icons.autorenew_rounded, label: tr('Chal rahe jobs'), value: '${running.length}', color: AppColors.navyLight)),
-                    cell(StatCard(icon: Icons.bolt_rounded, label: tr('Aaj ki jobs baqi'), value: quota, color: AppColors.orange)),
+                        icon: Icons.autorenew_rounded, label: tr('Running jobs'), value: '${running.length}', color: AppColors.navyLight)),
+                    cell(StatCard(icon: Icons.bolt_rounded, label: tr('Jobs left today'), value: quota, color: AppColors.orange)),
                   ],
                 );
               }),
@@ -155,17 +155,17 @@ class _HomeTabState extends State<HomeTab> {
                   if (s.isAdmin)
                     ActionChip(
                       avatar: const Icon(Icons.upload_file_rounded, size: 18),
-                      label: Text(tr('Kitab upload')),
+                      label: Text(tr('Upload book')),
                       onPressed: _upload,
                     ),
                   ActionChip(
                     avatar: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: Text(tr('Books dekhein')),
+                    label: Text(tr('View books')),
                     onPressed: () => widget.onGoTab(1),
                   ),
                   ActionChip(
                     avatar: const Icon(Icons.quiz_rounded, size: 18),
-                    label: Text(tr('Sawal')),
+                    label: Text(tr('Questions')),
                     onPressed: () => widget.onGoTab(2),
                   ),
                   ActionChip(
@@ -176,10 +176,10 @@ class _HomeTabState extends State<HomeTab> {
                 ],
               ),
               const SizedBox(height: 20),
-              Text(tr('Chal rahe jobs'), style: Theme.of(context).textTheme.titleMedium),
+              Text(tr('Running jobs'), style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 10),
               if (running.isEmpty)
-                AppCard(child: Text(tr('Abhi koi job nahi chal rahi.'), style: const TextStyle(color: AppColors.muted)))
+                AppCard(child: Text(tr('No job is running right now.'), style: const TextStyle(color: AppColors.muted)))
               else
                 for (final j in running)
                   Padding(
@@ -207,7 +207,7 @@ class _HomeTabState extends State<HomeTab> {
                   ),
               if (recent.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text(tr('Haali papers'), style: Theme.of(context).textTheme.titleMedium),
+                Text(tr('Recent papers'), style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
                 for (final p in recent)
                   Padding(

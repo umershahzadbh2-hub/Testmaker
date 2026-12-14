@@ -44,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     final state = AppScope.of(context);
     if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
-      setState(() => _error = 'Username aur password likhein.');
+      setState(() => _error = 'Enter username and password.');
       return;
     }
     setState(() {
@@ -124,10 +124,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ? null
                     : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
                 child: Text(tr('Naya school account banayein')),
-              ),
-              TextButton(
-                onPressed: _busy ? null : () => AppScope.of(context).setLang(Lang.isEn ? 'ur' : 'en'),
-                child: Text(Lang.isEn ? 'Roman Urdu' : 'English'),
               ),
               if (!ServerConfig.isConfigured)
                 TextButton(

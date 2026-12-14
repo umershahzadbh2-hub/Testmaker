@@ -124,3 +124,7 @@ TEACHER_SUPPORT_EMAIL=
   phir `base64 -w0 teacher.jks` ka nateeja secret `TEACHER_KEYSTORE_BASE64` mein.
 - Naya release: `pubspec.yaml` ka version aur `lib/app_version.dart` dono badlein; server par `TEACHER_APP_LATEST_BUILD`.
 - Play Store: privacy policy ka web link aur account delete ka link chahiye hota hai (app mein dono maujood hain; web par alag page dena aap ka kaam hai).
+
+
+## Zaban
+App ab sirf English hai (Roman Urdu text aur zaban badalne ke buttons hata diye gaye). Server ke kuch messages abhi Roman Urdu mein aate hain.

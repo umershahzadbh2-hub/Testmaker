@@ -63,7 +63,7 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
         _q = fresh;
         _changed = true;
       });
-      _snack('Sawal save ho gaya.');
+      _snack('Question saved.');
     }
   }
 
@@ -71,11 +71,11 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sawal hata dein?'),
-        content: const Text('Ye sawal question bank se hamesha ke liye hat jayega (papers se bhi).'),
+        title: const Text('Delete question?'),
+        content: const Text('This question will be deleted from the question bank forever (and from papers too).'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, hata dein', style: TextStyle(color: AppColors.danger))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, delete', style: TextStyle(color: AppColors.danger))),
         ],
       ),
     );
@@ -99,7 +99,7 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Sawal')),
+        appBar: AppBar(title: const Text('Questions')),
         body: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -109,22 +109,22 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
               children: [
                 AppCard(child: QuestionView(q: q)),
                 const SizedBox(height: 8),
-                Text('Banane wala: @${q.owner}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                Text('Created by: @${q.owner}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                 const SizedBox(height: 16),
                 if (q.canEdit) ...[
-                  FilledButton.icon(onPressed: _busy ? null : _edit, icon: const Icon(Icons.edit_outlined), label: const Text('Edit karein')),
+                  FilledButton.icon(onPressed: _busy ? null : _edit, icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _toggleApprove,
                     icon: Icon(q.approved ? Icons.unpublished_outlined : Icons.check_circle_outline),
-                    label: Text(q.approved ? 'Approve wapas lein' : 'Approve karein'),
+                    label: Text(q.approved ? 'Withdraw approval' : 'Approve'),
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _delete,
                     icon: const Icon(Icons.delete_outline),
-                    label: const Text('Hata dein'),
+                    label: const Text('Delete'),
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: AppColors.danger),
                   ),
                 ] else
@@ -133,7 +133,7 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
                       children: [
                         Icon(Icons.visibility_outlined, color: AppColors.muted),
                         SizedBox(width: 12),
-                        Expanded(child: Text('Ye sawal kisi aur ka hai. Aap ise paper mein laga sakte hain, magar badal nahi sakte.', style: TextStyle(color: AppColors.muted))),
+                        Expanded(child: Text('This question belongs to someone else. You can add it to a paper but cannot change it.', style: TextStyle(color: AppColors.muted))),
                       ],
                     ),
                   ),

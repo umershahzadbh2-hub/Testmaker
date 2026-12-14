@@ -153,7 +153,7 @@ class _BooksTabState extends State<BooksTab> {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const UploadBookScreen()));
     if (ok == true) {
       _s.libraryChanged();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kitab upload ho gayi.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Book uploaded.')));
     }
   }
 
@@ -176,19 +176,19 @@ class _BooksTabState extends State<BooksTab> {
     if (_subjects.isEmpty) {
       return EmptyState(
         icon: Icons.folder_open_rounded,
-        title: 'Abhi koi subject nahi',
-        message: admin ? 'Pehle ek subject banayein, phir kitab upload karein.' : 'School admin ne abhi koi subject nahi banaya.',
-        action: admin ? FilledButton(onPressed: _manageSubjects, child: const Text('Subject banayein')) : null,
+        title: 'No subjects yet',
+        message: admin ? 'Create a subject first, then upload a book.' : 'The school admin has not created any subject yet.',
+        action: admin ? FilledButton(onPressed: _manageSubjects, child: const Text('Create subject')) : null,
       );
     }
     if (_q.isNotEmpty || _sid != null) {
-      return const EmptyState(icon: Icons.search_off_rounded, title: 'Koi kitab nahi mili', message: 'Search ya subject badal kar dekhein.');
+      return const EmptyState(icon: Icons.search_off_rounded, title: 'No books found', message: 'Try changing the search or subject.');
     }
     return EmptyState(
       icon: Icons.menu_book_outlined,
-      title: 'Abhi koi kitab nahi',
-      message: admin ? 'Phone se kitab ki PDF upload karein.' : 'School admin jab kitab upload karega to yahan nazar aayegi.',
-      action: admin ? FilledButton(onPressed: _openUpload, child: const Text('Kitab upload karein')) : null,
+      title: 'No books yet',
+      message: admin ? 'Upload a book PDF from your phone.' : 'Books will appear here once the school admin uploads them.',
+      action: admin ? FilledButton(onPressed: _openUpload, child: const Text('Upload book')) : null,
     );
   }
 
@@ -232,7 +232,7 @@ class _BooksTabState extends State<BooksTab> {
               backgroundColor: AppColors.orange,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.upload_file_rounded),
-              label: const Text('Kitab upload'),
+              label: const Text('Upload book'),
             )
           : null,
       body: Align(
@@ -251,7 +251,7 @@ class _BooksTabState extends State<BooksTab> {
                   },
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Kitab dhoondhein',
+                    hintText: 'Search books',
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: _search.text.isEmpty
                         ? null
@@ -274,7 +274,7 @@ class _BooksTabState extends State<BooksTab> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(label: const Text('Sab'), selected: _sid == null, onSelected: (_) => _pickSubject(null)),
+                      child: ChoiceChip(label: const Text('All'), selected: _sid == null, onSelected: (_) => _pickSubject(null)),
                     ),
                     for (final sub in _subjects)
                       Padding(
@@ -338,7 +338,7 @@ class _BookCard extends StatelessWidget {
                   spacing: 12,
                   children: [
                     Text('${book.pageCount} pages', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
-                    Text('${book.nQuestions} sawal', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                    Text('${book.nQuestions} questions', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                   ],
                 ),
               ],

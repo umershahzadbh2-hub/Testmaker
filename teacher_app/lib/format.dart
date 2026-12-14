@@ -15,7 +15,7 @@ String fmtBytes(int b) {
 }
 
 /// Kisi bhi galti ka saaf Roman Urdu message.
-String errText(Object e) => e is ApiException ? e.message : tr('Kuch ghalat ho gaya. Dobara koshish karein.');
+String errText(Object e) => e is ApiException ? e.message : tr('Something went wrong. Please try again.');
 
 int asInt(dynamic v) => (v is num) ? v.toInt() : 0;
 

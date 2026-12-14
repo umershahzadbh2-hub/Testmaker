@@ -98,7 +98,7 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
   /// Koi badlav: jawab mein taaza paper aata hai.
   Future<void> _act(Future<Map<String, dynamic>> Function() call, {String? done}) async {
     if (_busy) return;
-    if (_offline) return _snack('Net nahi hai. Badlav ke liye net chahiye.');
+    if (_offline) return _snack('You are offline. Changes need internet.');
     setState(() => _busy = true);
     try {
       final r = await call();
@@ -121,26 +121,26 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sawal hatayein?'),
-        content: const Text('Sawal sirf is paper se hatega. Question bank mein maujood rahega.'),
+        title: const Text('Remove question?'),
+        content: const Text('The question will be removed from this paper only. It stays in the question bank.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, hatayein')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, remove')),
         ],
       ),
     );
-    if (ok == true) await _act(() => _api.post('${_path}questions/${q.id}/remove/'), done: 'Sawal paper se hata diya.');
+    if (ok == true) await _act(() => _api.post('${_path}questions/${q.id}/remove/'), done: 'Question removed from the paper.');
   }
 
   Future<void> _swap(Question q) async {
     final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PaperPickScreen(paperId: widget.paperId, swap: q)));
     if (done == true) {
-      await _reload('Sawal badal diya gaya.');
+      await _reload('Question swapped.');
     }
   }
 
   Future<void> _add() async {
-    if (_offline) return _snack('Net nahi hai. Sawal lagane ke liye net chahiye.');
+    if (_offline) return _snack('You are offline. Adding questions needs internet.');
     final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PaperPickScreen(paperId: widget.paperId)));
     if (changed == true) await _reload(null);
   }
@@ -154,9 +154,9 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
   Future<void> _editDetails() async {
     final p = _p;
     if (p == null) return;
-    if (_offline) return _snack('Net nahi hai. Badlav ke liye net chahiye.');
+    if (_offline) return _snack('You are offline. Changes need internet.');
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PaperFormScreen(subjects: _subjects, paper: p)));
-    if (ok == true) await _reload('Paper save ho gaya.');
+    if (ok == true) await _reload('Paper saved.');
   }
 
   Future<void> _delete() async {
@@ -165,11 +165,11 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Paper hatayein?'),
-        content: Text('"${p.title}" hamesha ke liye hat jayega. Sawal question bank mein rahenge.'),
+        title: const Text('Delete paper?'),
+        content: Text('"${p.title}" will be deleted permanently. Questions stay in the question bank.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, hatayein', style: TextStyle(color: AppColors.danger))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, remove', style: TextStyle(color: AppColors.danger))),
         ],
       ),
     );
@@ -219,8 +219,8 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _stat('${p.nQuestions}', 'Sawal', AppColors.navy),
-                  _stat(p.targetMarks == null ? '${p.totalMarks}' : '${p.totalMarks} / ${p.targetMarks}', 'Kul number', p.differs ? AppColors.orange : AppColors.ok),
+                  _stat('${p.nQuestions}', 'Questions', AppColors.navy),
+                  _stat(p.targetMarks == null ? '${p.totalMarks}' : '${p.totalMarks} / ${p.targetMarks}', 'Total marks', p.differs ? AppColors.orange : AppColors.ok),
                 ],
               ),
             ],
@@ -237,8 +237,8 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
                   const Icon(Icons.warning_amber_rounded, color: AppColors.orange),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('Paper ke kul number ${p.totalMarks} hain, jab ke target ${p.targetMarks} tha. '
-                        '${p.totalMarks < p.targetMarks! ? 'Aur sawal shamil karein.' : 'Kuch sawal kam karein ya badlein.'}'),
+                    child: Text('The paper total is ${p.totalMarks} marks, but the target was ${p.targetMarks}. '
+                        '${p.totalMarks < p.targetMarks! ? 'Add more questions.' : 'Remove or swap some questions.'}'),
                   ),
                 ],
               ),
@@ -282,10 +282,10 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
               alignment: MainAxisAlignment.end,
               spacing: 0,
               children: [
-                IconButton(tooltip: 'Upar', onPressed: (_busy || index == 0) ? null : () => _move(q, 'up'), icon: const Icon(Icons.arrow_upward_rounded)),
-                IconButton(tooltip: 'Neeche', onPressed: (_busy || index == count - 1) ? null : () => _move(q, 'down'), icon: const Icon(Icons.arrow_downward_rounded)),
-                IconButton(tooltip: 'Badlein (swap)', onPressed: _busy ? null : () => _swap(q), icon: const Icon(Icons.swap_horiz_rounded)),
-                IconButton(tooltip: 'Hatayein', onPressed: _busy ? null : () => _remove(q), icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger)),
+                IconButton(tooltip: 'Up', onPressed: (_busy || index == 0) ? null : () => _move(q, 'up'), icon: const Icon(Icons.arrow_upward_rounded)),
+                IconButton(tooltip: 'Down', onPressed: (_busy || index == count - 1) ? null : () => _move(q, 'down'), icon: const Icon(Icons.arrow_downward_rounded)),
+                IconButton(tooltip: 'Swap', onPressed: _busy ? null : () => _swap(q), icon: const Icon(Icons.swap_horiz_rounded)),
+                IconButton(tooltip: 'Remove', onPressed: _busy ? null : () => _remove(q), icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger)),
               ],
             ),
           ],
@@ -297,7 +297,7 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
   Widget _body() {
     if (_loading) return const SkeletonList(count: 4);
     final p = _p;
-    if (p == null) return ErrorState(message: _error ?? 'Paper nahi mila.', onRetry: _load);
+    if (p == null) return ErrorState(message: _error ?? 'Paper not found.', onRetry: _load);
     return RefreshIndicator(
       onRefresh: _load,
       child: Align(
@@ -316,9 +316,9 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
                   height: 280,
                   child: EmptyState(
                     icon: Icons.playlist_add_rounded,
-                    title: 'Paper mein abhi koi sawal nahi',
-                    message: 'Question bank se approved sawal shamil karein.',
-                    action: FilledButton(onPressed: _add, child: const Text('Sawal shamil karein')),
+                    title: 'No questions in this paper yet',
+                    message: 'Add approved questions from the question bank.',
+                    action: FilledButton(onPressed: _add, child: const Text('Add questions')),
                   ),
                 ),
               for (final sec in p.sections) ...[
@@ -327,9 +327,9 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
                   child: Row(
                     children: [
                       Expanded(child: Text(sec.label, style: Theme.of(context).textTheme.titleSmall)),
-                      pill('${sec.questions.length} sawal'),
+                      pill('${sec.questions.length} questions'),
                       const SizedBox(width: 6),
-                      pill('${sec.marks} number', color: AppColors.orange),
+                      pill('${sec.marks} marks', color: AppColors.orange),
                     ],
                   ),
                 ),
@@ -352,7 +352,7 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
             IconButton(
               tooltip: 'Print / PDF',
               onPressed: (_p!.nQuestions == 0)
-                  ? () => _snack('Paper mein abhi koi sawal nahi. Pehle sawal shamil karein.')
+                  ? () => _snack('No questions in this paper yet. Add questions first.')
                   : () => showPaperOutputs(context, _p!),
               icon: const Icon(Icons.print_rounded),
             ),
@@ -363,8 +363,8 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
                 if (v == 'delete') _delete();
               },
               itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Tafseel badlein')),
-                PopupMenuItem(value: 'delete', child: Text('Paper hatayein')),
+                PopupMenuItem(value: 'edit', child: Text('Edit details')),
+                PopupMenuItem(value: 'delete', child: Text('Delete paper')),
               ],
             ),
         ],
@@ -376,7 +376,7 @@ class _PaperEditScreenState extends State<PaperEditScreen> {
               backgroundColor: AppColors.orange,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Sawal shamil karein'),
+              label: const Text('Add questions'),
             ),
       body: Stack(
         children: [

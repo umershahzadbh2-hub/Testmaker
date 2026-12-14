@@ -119,7 +119,7 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
       if (e.status == 404) {
         setState(() => _error = e.message);
       } else if (e.isNetwork) {
-        setState(() => _pollNote = 'Net nahi hai. Kaam server par chalta rahega, net aate hi dobara dikhayenge.');
+        setState(() => _pollNote = 'You are offline. The job keeps running on the server; we will show it again when you are back online.');
       } else {
         setState(() => _pollNote = e.message);
       }
@@ -150,13 +150,13 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Kaam cancel karein?'),
-        content: const Text('Jo sawal ban chuke hain wo rahenge. Baqi nahi banenge.'),
+        title: const Text('Cancel this job?'),
+        content: const Text('Questions already made will stay. The rest will not be made.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Haan, cancel', style: TextStyle(color: AppColors.danger)),
+            child: const Text('Yes, cancel', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -244,7 +244,7 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
                       children: [
                         Text('${j.percent}%', style: const TextStyle(fontWeight: FontWeight.w700)),
                         const Spacer(),
-                        if (j.total > 0) Text('Hissa ${j.done} / ${j.total}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                        if (j.total > 0) Text('Part ${j.done} / ${j.total}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                       ],
                     ),
                     if (j.message.isNotEmpty) ...[
@@ -256,14 +256,14 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
                       children: [
                         const Icon(Icons.quiz_outlined, size: 20, color: AppColors.navy),
                         const SizedBox(width: 10),
-                        const Expanded(child: Text('Ab tak bane sawal')),
+                        const Expanded(child: Text('Questions made so far')),
                         Text('${j.made}${j.totalQuestions > 0 ? ' / ${j.totalQuestions}' : ''}',
                             style: const TextStyle(fontWeight: FontWeight.w700)),
                       ],
                     ),
                     if (_countsLine(j).isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      Text('${_countsLine(j)}   |   kul ${j.totalMarks} number', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                      Text('${_countsLine(j)}   |   total ${j.totalMarks} marks', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                     ],
                     if (j.scopeLabels.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -281,7 +281,7 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
                       Icon(Icons.info_outline, size: 20, color: AppColors.navyLight),
                       SizedBox(width: 10),
                       Expanded(
-                        child: Text('Kaam server par chal raha hai. Aap app band ya doosri screen par ja sakte hain, wapas aa kar yahin dekh lein.',
+                        child: Text('The job is running on the server. You can close the app or go to another screen and check back here.',
                             style: TextStyle(fontSize: 13, color: AppColors.muted)),
                       ),
                     ],
@@ -293,7 +293,7 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
                 FilledButton.icon(
                   onPressed: () => _review(j),
                   icon: const Icon(Icons.rate_review_rounded),
-                  label: Text(j.active ? 'Ab tak ke ${j.made} sawal review' : 'Review karein (${j.made} sawal)'),
+                  label: Text(j.active ? 'Review the ${j.made} questions so far' : 'Review (${j.made} questions)'),
                 ),
               if (j.canStart) ...[
                 const SizedBox(height: 10),
@@ -302,7 +302,7 @@ class _JobScreenState extends State<JobScreen> with WidgetsBindingObserver {
                   icon: _busy
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.refresh_rounded),
-                  label: Text(j.isFailed ? 'Retry (dobara shuru)' : 'Shuru karein'),
+                  label: Text(j.isFailed ? 'Retry (start again)' : 'Start'),
                 ),
               ],
               if (j.canCancel) ...[

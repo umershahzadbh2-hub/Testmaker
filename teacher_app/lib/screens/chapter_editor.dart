@@ -144,11 +144,11 @@ class _ChapterEditorState extends State<_ChapterEditor> {
   /// Pages ki galti (server jaisi hi shartein), warna null.
   String? _rangeError() {
     final total = widget.totalPages;
-    if (_start < 1 || _end > total) return 'Pages 1 se $total ke darmiyan hone chahiye.';
-    if (_start > _end) return 'Shuru ka page, aakhri page se bara nahi ho sakta.';
+    if (_start < 1 || _end > total) return 'Pages must be between 1 and $total.';
+    if (_start > _end) return 'The start page cannot be greater than the end page.';
     for (final o in widget.others) {
       if (_start <= o.end && _end >= o.start) {
-        return 'Yeh pages pehle se "${o.title}" (pages ${o.start}-${o.end}) mein hain.';
+        return 'These pages are already in "${o.title}" (pages ${o.start}-${o.end}).';
       }
     }
     return null;
@@ -189,9 +189,9 @@ class _ChapterEditorState extends State<_ChapterEditor> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.initial == null ? 'Naya chapter' : 'Chapter theek karein', style: Theme.of(context).textTheme.titleLarge),
+              Text(widget.initial == null ? 'New chapter' : 'Edit chapter', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 4),
-              Text('Kitab ke kul pages: $total', style: const TextStyle(color: AppColors.muted)),
+              Text('Total pages in the book: $total', style: const TextStyle(color: AppColors.muted)),
               const SizedBox(height: 14),
               TextField(
                 controller: _title,
@@ -201,8 +201,8 @@ class _ChapterEditorState extends State<_ChapterEditor> {
                   if (_titleMissing) setState(() => _titleMissing = false);
                 },
                 decoration: InputDecoration(
-                  labelText: 'Chapter ka naam',
-                  errorText: _titleMissing ? 'Chapter ka naam likhein.' : null,
+                  labelText: 'Chapter name',
+                  errorText: _titleMissing ? 'Enter the chapter name.' : null,
                 ),
               ),
               const SizedBox(height: 14),
@@ -211,7 +211,7 @@ class _ChapterEditorState extends State<_ChapterEditor> {
                 children: [
                   Expanded(
                     child: PageStepper(
-                      label: 'Shuru ka page',
+                      label: 'Start page',
                       value: _start,
                       min: 1,
                       max: total < 1 ? 1 : total,
@@ -225,7 +225,7 @@ class _ChapterEditorState extends State<_ChapterEditor> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: PageStepper(
-                      label: 'Aakhri page',
+                      label: 'End page',
                       value: _end,
                       min: 1,
                       max: total < 1 ? 1 : total,
@@ -247,7 +247,7 @@ class _ChapterEditorState extends State<_ChapterEditor> {
                 onPressed: _busy || rangeErr != null ? null : _save,
                 child: _busy
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                    : const Text('Save karein'),
+                    : const Text('Save'),
               ),
             ],
           ),

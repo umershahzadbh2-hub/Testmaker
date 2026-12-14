@@ -44,7 +44,7 @@ class _PrintPageScreenState extends State<PrintPageScreen> {
         },
         onWebResourceError: (e) {
           if (e.isForMainFrame != true) return;
-          if (mounted) setState(() => _error = 'Page nahi khul saka. Net check karein aur dobara koshish karein.');
+          if (mounted) setState(() => _error = 'The page could not open. Check your internet and try again.');
         },
       ))
       ..loadRequest(uri);
@@ -75,7 +75,7 @@ class _PrintPageScreenState extends State<PrintPageScreen> {
         onLayout: (format) => Printing.convertHtml(format: format, html: html, baseUrl: _origin),
       );
     } catch (_) {
-      _snack('Print shuru nahi ho saka. Dobara koshish karein.');
+      _snack('Printing could not start. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -90,7 +90,7 @@ class _PrintPageScreenState extends State<PrintPageScreen> {
       final safe = widget.title.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_');
       await Printing.sharePdf(bytes: bytes, filename: '${safe.isEmpty ? 'paper' : safe}.pdf');
     } catch (_) {
-      _snack('PDF nahi ban saka. Dobara koshish karein.');
+      _snack('The PDF could not be made. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

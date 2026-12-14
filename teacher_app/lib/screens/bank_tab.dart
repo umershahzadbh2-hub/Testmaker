@@ -168,7 +168,7 @@ class _BankTabState extends State<BankTab> {
   Future<void> _add() async {
     if (_subjects.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(_s.isAdmin ? 'Pehle ek subject banayein.' : 'School admin ne abhi koi subject nahi banaya.'),
+        content: Text(_s.isAdmin ? 'Create a subject first.' : 'The school admin has not created any subject yet.'),
       ));
       if (_s.isAdmin) _manageSubjects();
       return;
@@ -176,7 +176,7 @@ class _BankTabState extends State<BankTab> {
     final made = await Navigator.of(context).push<Question>(MaterialPageRoute(
         builder: (_) => QuestionFormScreen(subjects: _subjects, defaultSubjectId: _sid)));
     if (made != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sawal bank mein save ho gaya.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Question saved to the bank.')));
       _s.libraryChanged();
     }
   }
@@ -197,14 +197,14 @@ class _BankTabState extends State<BankTab> {
     );
   }
 
-  String _name(List<List<String>> opts, String v) => opts.firstWhere((o) => o[0] == v, orElse: () => ['', 'Sab'])[1];
+  String _name(List<List<String>> opts, String v) => opts.firstWhere((o) => o[0] == v, orElse: () => ['', 'All'])[1];
 
   Widget _filters() {
-    const types = [['', 'Sab'], ['MCQ', 'MCQ'], ['SHORT', 'Short'], ['LONG', 'Long']];
-    const levels = [['', 'Sab'], ['E', 'Easy'], ['M', 'Medium'], ['H', 'Hard']];
-    const states = [['', 'Sab'], ['1', 'Approved'], ['0', 'Review baqi']];
-    final subs = [['', 'Sab'], for (final s in _subjects) ['${s.id}', s.name]];
-    final sShown = _sid == null ? 'Sab' : _name(subs, '$_sid');
+    const types = [['', 'All'], ['MCQ', 'MCQ'], ['SHORT', 'Short'], ['LONG', 'Long']];
+    const levels = [['', 'All'], ['E', 'Easy'], ['M', 'Medium'], ['H', 'Hard']];
+    const states = [['', 'All'], ['1', 'Approved'], ['0', 'Pending review']];
+    final subs = [['', 'All'], for (final s in _subjects) ['${s.id}', s.name]];
+    final sShown = _sid == null ? 'All' : _name(subs, '$_sid');
     return SizedBox(
       height: 46,
       child: ListView(
@@ -212,12 +212,12 @@ class _BankTabState extends State<BankTab> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
           for (final w in [
-            _menuChip('Qisam', _name(types, _type), types, _type, (v) => _filter(() => _type = v)),
-            _menuChip('Mushkil', _name(levels, _level), levels, _level, (v) => _filter(() => _level = v)),
-            _menuChip('Halat', _name(states, _approved), states, _approved, (v) => _filter(() => _approved = v)),
+            _menuChip('Type', _name(types, _type), types, _type, (v) => _filter(() => _type = v)),
+            _menuChip('Difficulty', _name(levels, _level), levels, _level, (v) => _filter(() => _level = v)),
+            _menuChip('Status', _name(states, _approved), states, _approved, (v) => _filter(() => _approved = v)),
             _menuChip('Subject', sShown, subs, _sid == null ? '' : '$_sid', (v) => _filter(() => _sid = v.isEmpty ? null : int.tryParse(v))),
             FilterChip(
-              label: const Text('Mere sawal'),
+              label: const Text('My questions'),
               selected: _mine,
               selectedColor: const Color(0xFFFFE3C7),
               onSelected: (v) => _filter(() => _mine = v),
@@ -241,7 +241,7 @@ class _BankTabState extends State<BankTab> {
             children: [
               Icon(q.canEdit ? Icons.edit_note_rounded : Icons.visibility_outlined, size: 16, color: AppColors.muted),
               const SizedBox(width: 6),
-              Expanded(child: Text(q.canEdit ? 'Aap ka sawal' : '@${q.owner} (sirf dekhein)', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
+              Expanded(child: Text(q.canEdit ? 'Your question' : '@${q.owner} (view only)', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
               const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
             ],
           ),
@@ -253,13 +253,13 @@ class _BankTabState extends State<BankTab> {
   Widget _emptyBody() {
     final filtered = _q.isNotEmpty || _sid != null || _type.isNotEmpty || _level.isNotEmpty || _approved.isNotEmpty || _mine;
     if (filtered) {
-      return const EmptyState(icon: Icons.search_off_rounded, title: 'Koi sawal nahi mila', message: 'Search ya filter badal kar dekhein.');
+      return const EmptyState(icon: Icons.search_off_rounded, title: 'No questions found', message: 'Try changing the search or filter.');
     }
     return EmptyState(
       icon: Icons.quiz_outlined,
-      title: 'Question bank khali hai',
-      message: 'Kitab se AI ke sawal banwayein, ya khud sawal likhein.',
-      action: FilledButton(onPressed: _add, child: const Text('Naya sawal likhein')),
+      title: 'The question bank is empty',
+      message: 'Generate AI questions from a book, or write your own.',
+      action: FilledButton(onPressed: _add, child: const Text('Write a new question')),
     );
   }
 
@@ -283,7 +283,7 @@ class _BankTabState extends State<BankTab> {
                     child: Center(
                       child: _loadingMore
                           ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                          : Text('Kul $_total sawal', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                          : Text('Total $_total questions', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                     ),
                   );
                 }
@@ -302,7 +302,7 @@ class _BankTabState extends State<BankTab> {
         backgroundColor: AppColors.orange,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Naya sawal'),
+        label: const Text('New question'),
       ),
       body: Align(
         alignment: Alignment.topCenter,
@@ -320,7 +320,7 @@ class _BankTabState extends State<BankTab> {
                   },
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Sawal dhoondhein',
+                    hintText: 'Search questions',
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: _search.text.isEmpty
                         ? null

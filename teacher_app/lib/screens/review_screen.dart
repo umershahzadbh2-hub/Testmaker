@@ -189,7 +189,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         _nApproved = (_nApproved - 1).clamp(0, 1 << 30);
         _approvedMarks -= q.marks;
       });
-      _snack('Approve nahi ho saka: ${errText(e)}');
+      _snack('Could not approve: ${errText(e)}');
     }
   }
 
@@ -211,7 +211,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     messenger.hideCurrentSnackBar();
     messenger
         .showSnackBar(SnackBar(
-          content: const Text('Sawal hata diya.'),
+          content: const Text('Question removed.'),
           duration: const Duration(seconds: 5),
           action: SnackBarAction(label: 'Undo', onPressed: () {}),
         ))
@@ -244,7 +244,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             _nPending += 1;
           }
         });
-        _snack('Sawal hata nahi saka: ${errText(e)}');
+        _snack('Could not remove question: ${errText(e)}');
       }
     });
   }
@@ -254,11 +254,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Naya sawal banwayein?'),
-        content: const Text('Is sawal ki jagah AI naya sawal banayega (wohi qisam aur number). Naya sawal dobara approve karna hoga.'),
+        title: const Text('Make a new question?'),
+        content: const Text('The AI will write a new question in place of this one (same type and marks). The new question must be approved again.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, naya banao')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, make a new one')),
         ],
       ),
     );
@@ -285,7 +285,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           }
         }
       });
-      _snack('Naya sawal ban gaya. Approve karna baqi hai.');
+      _snack('New question made. It still needs approval.');
     } catch (e) {
       if (!mounted) return;
       setState(() => _regen.remove(q.id));
@@ -356,23 +356,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _bulkBusy = false;
       _sel.clear();
     });
-    if (failed > 0) _snack('$failed sawal approve nahi ho sake. Dobara koshish karein.');
+    if (failed > 0) _snack('$failed questions could not be approved. Please try again.');
   }
 
   Future<void> _approveAll() async {
     if (_nPending == 0) {
-      _snack('Review ke liye koi sawal baqi nahi.');
+      _snack('No questions left to review.');
       return;
     }
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.warning_amber_rounded, color: AppColors.orange, size: 36),
-        title: Text('$_nPending sawal approve karein?'),
-        content: const Text('Bina dekhe approve na karein. AI ke sawal mein ghalti ho sakti hai, aur approve hone ke baad ye paper mein lag jayenge.'),
+        title: Text('Approve $_nPending questions?'),
+        content: const Text('Do not approve without checking. AI questions can contain mistakes, and once approved they can be used in papers.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Pehle dekhta hoon')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, sab approve')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Let me check first')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, approve all')),
         ],
       ),
     );
@@ -385,7 +385,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         'confirm': true,
       });
       _changed = true;
-      _snack('${asInt(r['changed'])} sawal approve ho gaye.');
+      _snack('${asInt(r['changed'])} questions approved.');
       if (mounted) await _load();
     } catch (e) {
       _snack(errText(e));
@@ -455,10 +455,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _pill(qtypeLabel(q.qtype)),
-                      _pill('${q.marks} number', color: AppColors.orange),
+                      _pill('${q.marks} marks', color: AppColors.orange),
                       _pill(levelLabel(q.difficulty), color: AppColors.muted),
                       if (q.approved) _pill('Approved', color: AppColors.ok),
-                      if (!q.canEdit) _pill('Sirf dekhein (@${q.owner})', color: AppColors.muted),
+                      if (!q.canEdit) _pill('View only (@${q.owner})', color: AppColors.muted),
                     ],
                   ),
                   if (meta.isNotEmpty) ...[
@@ -477,7 +477,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(q.isMcq ? 'Wazahat' : 'Jawab / key points', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                          Text(q.isMcq ? 'Explanation' : 'Answer / key points', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                           const SizedBox(height: 4),
                           _text(q.answerNote, style: const TextStyle(fontSize: 14)),
                         ],
@@ -505,12 +505,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         TextButton.icon(
                           onPressed: busy ? null : () => _regenerate(q),
                           icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                          label: const Text('Naya banao'),
+                          label: const Text('Make new'),
                         ),
                         TextButton.icon(
                           onPressed: busy ? null : () => _deleteWithUndo(q),
                           icon: const Icon(Icons.delete_outline, size: 18),
-                          label: const Text('Hatao'),
+                          label: const Text('Remove'),
                           style: TextButton.styleFrom(foregroundColor: AppColors.danger),
                         ),
                       ],
@@ -527,7 +527,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     children: [
                       CircularProgressIndicator(color: AppColors.orange),
                       SizedBox(height: 10),
-                      Text('Naya sawal ban raha hai...', style: TextStyle(fontWeight: FontWeight.w600)),
+                      Text('Making a new question...', style: TextStyle(fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -547,7 +547,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       key: ValueKey('q${q.id}'),
       direction: q.approved ? DismissDirection.endToStart : DismissDirection.horizontal,
       background: _swipeBg(Icons.check_rounded, 'Approve', AppColors.ok, Alignment.centerLeft),
-      secondaryBackground: _swipeBg(Icons.delete_outline, 'Hatao', AppColors.danger, Alignment.centerRight),
+      secondaryBackground: _swipeBg(Icons.delete_outline, 'Remove', AppColors.danger, Alignment.centerRight),
       onDismissed: (dir) {
         final i = _items.indexWhere((x) => x.id == q.id);
         setState(() {
@@ -579,7 +579,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Future<void> _makePaper() async {
     if (_nApproved < 1) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paper ke liye pehle kam az kam ek sawal approve karein.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Approve at least one question first before making a paper.')));
       return;
     }
     await Navigator.of(context).push<void>(MaterialPageRoute(
@@ -603,9 +603,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
         AppCard(
           child: Row(
             children: [
-              _stat('$_nPending', 'Review baqi', AppColors.orange),
+              _stat('$_nPending', 'Pending review', AppColors.orange),
               _stat('$_nApproved', 'Approved', AppColors.ok),
-              _stat(marks, 'Approved number', off ? AppColors.orange : AppColors.navy),
+              _stat(marks, 'Approved marks', off ? AppColors.orange : AppColors.navy),
             ],
           ),
         ),
@@ -614,7 +614,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           spacing: 8,
           runSpacing: 4,
           children: [
-            for (final f in const [['pending', 'Review baqi'], ['approved', 'Approved']])
+            for (final f in const [['pending', 'Pending review'], ['approved', 'Approved']])
               ChoiceChip(
                 label: Text(f[1]),
                 selected: _status == f[0],
@@ -627,7 +627,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           spacing: 8,
           runSpacing: 4,
           children: [
-            for (final f in const [['', 'Sab'], ['MCQ', 'MCQ'], ['SHORT', 'Short'], ['LONG', 'Long']])
+            for (final f in const [['', 'All'], ['MCQ', 'MCQ'], ['SHORT', 'Short'], ['LONG', 'Long']])
               FilterChip(
                 label: Text(f[1]),
                 selected: _type == f[0],
@@ -639,7 +639,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         if (_status == 'pending' && _items.isNotEmpty)
           const Padding(
             padding: EdgeInsets.only(top: 8),
-            child: Text('Right swipe: approve   |   Left swipe: hatao   |   Lamba dabayein: kai chunein',
+            child: Text('Swipe right: approve   |   Swipe left: remove   |   Long press: select many',
                 style: TextStyle(color: AppColors.muted, fontSize: 12)),
           ),
         const SizedBox(height: 10),
@@ -660,14 +660,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (_status == 'pending') {
       return EmptyState(
         icon: Icons.task_alt_rounded,
-        title: _nApproved > 0 ? 'Sab sawal review ho gaye' : 'Review ke liye koi sawal nahi',
-        message: _type.isEmpty ? null : 'Is qisam ka koi sawal baqi nahi.',
+        title: _nApproved > 0 ? 'All questions reviewed' : 'No questions to review',
+        message: _type.isEmpty ? null : 'No questions of this type left.',
         action: _nApproved > 0
-            ? OutlinedButton(onPressed: () => _setFilter(status: 'approved'), child: const Text('Approved sawal dekhein'))
+            ? OutlinedButton(onPressed: () => _setFilter(status: 'approved'), child: const Text('View approved questions'))
             : null,
       );
     }
-    return const EmptyState(icon: Icons.inbox_outlined, title: 'Abhi koi approved sawal nahi', message: 'Review baqi se sawal approve karein.');
+    return const EmptyState(icon: Icons.inbox_outlined, title: 'No approved questions yet', message: 'Approve questions from the pending list.');
   }
 
   Widget _list() {
@@ -694,7 +694,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     padding: const EdgeInsets.all(8),
                     child: Column(children: [
                       Text(_moreError!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.danger)),
-                      TextButton(onPressed: _loadMore, child: const Text('Dobara koshish')),
+                      TextButton(onPressed: _loadMore, child: const Text('Try again')),
                     ]),
                   );
                 }
@@ -732,7 +732,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         appBar: selecting
             ? AppBar(
                 leading: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_sel.clear)),
-                title: Text('${_sel.length} chune'),
+                title: Text('${_sel.length} selected'),
                 actions: [
                   TextButton.icon(
                     onPressed: _bulkBusy ? null : _approveSelected,
@@ -750,8 +750,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       if (v == 'paper') _makePaper();
                     },
                     itemBuilder: (_) => [
-                      const PopupMenuItem(value: 'all', child: Text('Sab baqi approve karein')),
-                      if (widget.jobId != null) const PopupMenuItem(value: 'paper', child: Text('Paper banayein')),
+                      const PopupMenuItem(value: 'all', child: Text('Approve all remaining')),
+                      if (widget.jobId != null) const PopupMenuItem(value: 'paper', child: Text('Make paper')),
                     ],
                   ),
                 ],

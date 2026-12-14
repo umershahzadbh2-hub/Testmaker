@@ -34,11 +34,11 @@ class _PasswordScreenState extends State<PasswordScreen> {
     final nav = Navigator.of(context);
     String? problem;
     if (_old.text.isEmpty) {
-      problem = 'Maujooda password likhein.';
+      problem = 'Enter your current password.';
     } else if (_new.text.length < 8) {
-      problem = 'Naya password kam az kam 8 harf ka hona chahiye.';
+      problem = 'The new password must be at least 8 characters.';
     } else if (_new.text != _new2.text) {
-      problem = 'Naya password dono jagah ek jaisa likhein.';
+      problem = 'Enter the same new password in both fields.';
     }
     if (problem != null) {
       setState(() => _error = problem);
@@ -50,7 +50,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
     });
     try {
       await s.changePassword(_old.text, _new.text, _new2.text);
-      messenger.showSnackBar(const SnackBar(content: Text('Password badal gaya. Doosre phones par dobara login karna hoga.')));
+      messenger.showSnackBar(const SnackBar(content: Text('Password changed. You will need to log in again on other phones.')));
       nav.pop();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -71,24 +71,24 @@ class _PasswordScreenState extends State<PasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Password badlein')),
+      appBar: AppBar(title: const Text('Change password')),
       body: CenteredForm(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(controller: _old, enabled: !_busy, obscureText: _hide, decoration: _dec('Maujooda password')),
+            TextField(controller: _old, enabled: !_busy, obscureText: _hide, decoration: _dec('Current password')),
             const SizedBox(height: 14),
-            TextField(controller: _new, enabled: !_busy, obscureText: _hide, decoration: _dec('Naya password')),
+            TextField(controller: _new, enabled: !_busy, obscureText: _hide, decoration: _dec('New password')),
             const SizedBox(height: 14),
             TextField(
               controller: _new2,
               enabled: !_busy,
               obscureText: _hide,
               onSubmitted: (_) => _save(),
-              decoration: _dec('Naya password dobara'),
+              decoration: _dec('Repeat new password'),
             ),
             const SizedBox(height: 8),
-            const Text('Kam az kam 8 harf; sirf number ya aam password (jaise 12345678) qabool nahi.',
+            const Text('At least 8 characters; numbers-only or common passwords (like 12345678) are not accepted.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF6B7690))),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -99,7 +99,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
               onPressed: _busy ? null : _save,
               child: _busy
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                  : const Text('Password badlein'),
+                  : const Text('Change password'),
             ),
           ],
         ),

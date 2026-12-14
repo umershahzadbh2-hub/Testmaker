@@ -29,7 +29,7 @@ class AppState extends ChangeNotifier {
   bool ready = false;
 
   /// Zaban: 'ur' (Roman Urdu) ya 'en'. Logout par bhi yaad rehti hai.
-  String lang = 'ur';
+  String lang = 'en';
 
   /// Server ki app-info (kam az kam version, madad). Net na ho to pichli dafa ki.
   AppInfo info = const AppInfo();
@@ -77,7 +77,7 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _prefs = prefs;
-    lang = prefs.getString('lang') == 'en' ? 'en' : 'ur';
+    lang = 'en';
     Lang.code = lang;
     _loadSavedInfo(prefs);
     unawaited(refreshInfo());
@@ -129,7 +129,7 @@ class AppState extends ChangeNotifier {
 
   /// Zaban badlo (Roman Urdu / English). Shell naye sire se banti hai, is liye sab screens naye text mein.
   Future<void> setLang(String code) async {
-    final c = code == 'en' ? 'en' : 'ur';
+    final c = 'en';
     if (c == lang) return;
     lang = c;
     Lang.code = c;
@@ -189,7 +189,7 @@ class AppState extends ChangeNotifier {
   /// Account delete (server policy ke mutabiq), phir login screen.
   Future<void> deleteAccount(String password) async {
     await api.post('delete-account/', body: {'password': password, 'confirm': true});
-    await _clear(notice: 'Aap ka account delete ho gaya.');
+    await _clear(notice: 'Your account has been deleted.');
   }
 
   Future<void> logout() async {
@@ -213,7 +213,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _expired() {
-    _clear(notice: 'Aap ka session khatam ho gaya, dobara login karein.');
+    _clear(notice: 'Your session has ended. Please log in again.');
   }
 
   Future<void> _clear({String? notice}) async {
@@ -239,7 +239,7 @@ class AppScope extends InheritedNotifier<AppState> {
 
   static AppState of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
-    assert(scope != null, 'AppScope nahi mila');
+    assert(scope != null, 'AppScope not found');
     return scope!.notifier!;
   }
 }

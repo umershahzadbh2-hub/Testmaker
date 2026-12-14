@@ -134,7 +134,7 @@ class _HelpScreenState extends State<HelpScreen> {
                 _step(2, Icons.list_alt_rounded, 'Chapters theek karein ya auto-detect', 'Fix chapters or use auto-detect'),
                 _step(3, Icons.auto_awesome_rounded, 'Sawal banwayein (AI)', 'Generate questions (AI)'),
                 _step(4, Icons.rate_review_rounded, 'Review: edit aur approve', 'Review: edit and approve'),
-                _step(5, Icons.description_rounded, 'Paper banayein', 'Build the paper'),
+                _step(5, Icons.description_rounded, 'Make paper', 'Build the paper'),
                 _step(6, Icons.print_rounded, 'Print, PDF, answer key, award list', 'Print, PDF, answer key, award list'),
               ],
             ),

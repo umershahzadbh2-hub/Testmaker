@@ -54,7 +54,7 @@ class _FriendlyError extends StatelessWidget {
               children: [
                 const Icon(Icons.error_outline_rounded, size: 40, color: AppColors.muted),
                 const SizedBox(height: 8),
-                Text(tr('Yeh hissa nahi khul saka. Peeche ja kar dobara koshish karein.'),
+                Text(tr('This part could not open. Go back and try again.'),
                     textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 14)),
               ],
             ),

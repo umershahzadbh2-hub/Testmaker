@@ -54,13 +54,13 @@ class _EditorState extends State<_Editor> {
   }
 
   String? _validate() {
-    if (_text.text.trim().isEmpty) return 'Sawal likhein.';
-    if (_marks < 1) return 'Number (marks) 1 ya zyada hone chahiye.';
+    if (_text.text.trim().isEmpty) return 'Enter the question.';
+    if (_marks < 1) return 'Marks must be 1 or more.';
     if (widget.q.isMcq) {
       for (final k in const ['A', 'B', 'C', 'D']) {
-        if (_opt[k]!.text.trim().isEmpty) return 'MCQ ke chaaron options (A, B, C, D) likhein.';
+        if (_opt[k]!.text.trim().isEmpty) return 'Enter all four MCQ options (A, B, C, D).';
       }
-      if (_correct.isEmpty) return 'Sahi jawab (A/B/C/D) chunein.';
+      if (_correct.isEmpty) return 'Choose the correct answer (A/B/C/D).';
     }
     return null;
   }
@@ -127,12 +127,12 @@ class _EditorState extends State<_Editor> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Sawal theek karein (${qtypeLabel(q.qtype)})', style: Theme.of(context).textTheme.titleMedium),
+              Text('Edit question (${qtypeLabel(q.qtype)})', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 14),
-              _field(_text, 'Sawal', lines: 3),
+              _field(_text, 'Questions', lines: 3),
               if (q.isMcq) ...[
                 const SizedBox(height: 14),
-                const Text('Options (sahi jawab par tick lagayein)', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                const Text('Options (tick the correct answer)', style: TextStyle(color: AppColors.muted, fontSize: 13)),
                 for (final k in const ['A', 'B', 'C', 'D'])
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -149,11 +149,11 @@ class _EditorState extends State<_Editor> {
                   ),
               ],
               const SizedBox(height: 14),
-              _field(_note, q.isMcq ? 'Wazahat (optional)' : 'Jawab / key points', lines: q.isMcq ? 2 : 4),
+              _field(_note, q.isMcq ? 'Explanation (optional)' : 'Answer / key points', lines: q.isMcq ? 2 : 4),
               const SizedBox(height: 14),
-              PageStepper(label: 'Number (marks)', value: _marks, min: 1, max: 100, onChanged: (v) => setState(() => _marks = v), enabled: !_busy),
+              PageStepper(label: 'Marks', value: _marks, min: 1, max: 100, onChanged: (v) => setState(() => _marks = v), enabled: !_busy),
               const SizedBox(height: 14),
-              const Text('Mushkil', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              const Text('Difficulty', style: TextStyle(color: AppColors.muted, fontSize: 13)),
               Wrap(
                 spacing: 8,
                 children: [
@@ -181,14 +181,14 @@ class _EditorState extends State<_Editor> {
               if (widget.showApprove) ...[
                 FilledButton(
                   onPressed: _busy ? null : () => _save(true),
-                  child: Text(_busy ? 'Save ho raha hai...' : 'Save + Approve'),
+                  child: Text(_busy ? 'Saving...' : 'Save + Approve'),
                 ),
                 const SizedBox(height: 8),
               ],
               OutlinedButton(
                 onPressed: _busy ? null : () => _save(false),
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                child: const Text('Sirf save'),
+                child: const Text('Save only'),
               ),
             ],
           ),

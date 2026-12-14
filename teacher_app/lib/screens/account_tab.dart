@@ -29,10 +29,10 @@ class AccountTab extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Logout')),
-        content: Text(tr('Kya aap logout karna chahte hain?')),
+        content: Text(tr('Do you want to log out?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Nahi'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Haan, logout'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('No'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Yes, log out'))),
         ],
       ),
     );
@@ -46,16 +46,16 @@ class AccountTab extends StatelessWidget {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Apna naam'),
+        title: const Text('Your name'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           maxLength: 150,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Naam'),
+          decoration: const InputDecoration(labelText: 'Name'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Rehne dein')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Save')),
         ],
       ),
@@ -65,7 +65,7 @@ class AccountTab extends StatelessWidget {
     try {
       final r = await s.api.post('profile/', body: {'first_name': name});
       await s.applyMe(Map<String, dynamic>.from(r['me'] as Map));
-      messenger.showSnackBar(const SnackBar(content: Text('Naam save ho gaya.')));
+      messenger.showSnackBar(const SnackBar(content: Text('Name saved.')));
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errText(e))));
     }
@@ -85,7 +85,7 @@ class AccountTab extends StatelessWidget {
                 const Icon(Icons.lock_reset_rounded, color: AppColors.orange),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(tr('School admin ne aap ko aarzi password diya hai. Apna password abhi badal lein.'),
+                  child: Text(tr('Your school admin gave you a temporary password. Please change it now.'),
                       style: const TextStyle(height: 1.35)),
                 ),
                 const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
@@ -123,7 +123,7 @@ class AccountTab extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: tr('Naam badlein'),
+                tooltip: tr('Edit name'),
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () => _editName(context),
               ),
@@ -157,7 +157,7 @@ class AccountTab extends StatelessWidget {
           _Tile(icon: Icons.groups_rounded, label: tr('Teachers'), badge: 'Admin', onTap: () => _go(context, const TeachersScreen())),
         ],
         const SizedBox(height: 12),
-        _Tile(icon: Icons.lock_outline_rounded, label: tr('Password badlein'), onTap: () => _go(context, const PasswordScreen())),
+        _Tile(icon: Icons.lock_outline_rounded, label: tr('Change password'), onTap: () => _go(context, const PasswordScreen())),
         const SizedBox(height: 12),
         _Tile(icon: Icons.settings_rounded, label: tr('Settings', 'Settings'), onTap: () => _go(context, const SettingsScreen())),
         const SizedBox(height: 12),
@@ -169,7 +169,7 @@ class AccountTab extends StatelessWidget {
         const SizedBox(height: 12),
         _Tile(
           icon: Icons.delete_forever_outlined,
-          label: tr('Account delete karein'),
+          label: tr('Delete account'),
           color: AppColors.danger,
           onTap: () => _go(context, const DeleteAccountScreen()),
         ),

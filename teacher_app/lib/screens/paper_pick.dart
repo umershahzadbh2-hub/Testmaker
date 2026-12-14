@@ -158,7 +158,7 @@ class _PaperPickScreenState extends State<PaperPickScreen> {
       });
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Sawal paper mein shamil ho gaya.')));
+        ..showSnackBar(const SnackBar(content: Text('Question added to the paper.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errText(e))));
     } finally {
@@ -174,7 +174,7 @@ class _PaperPickScreenState extends State<PaperPickScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
           if (!_isSwap)
-            for (final f in const [['', 'Sab'], ['MCQ', 'MCQ'], ['SHORT', 'Short'], ['LONG', 'Long']])
+            for (final f in const [['', 'All'], ['MCQ', 'MCQ'], ['SHORT', 'Short'], ['LONG', 'Long']])
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: Center(
@@ -197,8 +197,8 @@ class _PaperPickScreenState extends State<PaperPickScreen> {
                   _load();
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(value: '', child: Text('Sab chapters')),
-                  const PopupMenuItem(value: 'none', child: Text('Bina chapter')),
+                  const PopupMenuItem(value: '', child: Text('All chapters')),
+                  const PopupMenuItem(value: 'none', child: Text('No chapter')),
                   for (final c in _chapters) PopupMenuItem(value: '${c['id']}', child: Text('${c['title']}')),
                 ],
                 child: Chip(
@@ -228,7 +228,7 @@ class _PaperPickScreenState extends State<PaperPickScreen> {
               icon: busy
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : Icon(_isSwap ? Icons.swap_horiz_rounded : Icons.add_rounded),
-              label: Text(_isSwap ? 'Isse badlein' : 'Paper mein lagayein'),
+              label: Text(_isSwap ? 'Swap with this' : 'Add to paper'),
             ),
           ),
         ],
@@ -242,10 +242,10 @@ class _PaperPickScreenState extends State<PaperPickScreen> {
     if (_items.isEmpty) {
       return EmptyState(
         icon: Icons.search_off_rounded,
-        title: 'Koi sawal nahi mila',
+        title: 'No questions found',
         message: _isSwap
-            ? 'Is qisam ka koi aur approved sawal maujood nahi. Pehle review mein sawal approve karein.'
-            : 'Sirf approved sawal (isi subject ke, jo paper mein pehle se nahi) yahan aate hain.',
+            ? 'No other approved question of this type is available. Approve questions in Review first.'
+            : 'Only approved questions (of this subject, not already in the paper) appear here.',
       );
     }
     return RefreshIndicator(
@@ -263,7 +263,7 @@ class _PaperPickScreenState extends State<PaperPickScreen> {
               child: Center(
                 child: _loadingMore
                     ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : Text('$_total sawal', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    : Text('$_total questions', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
               ),
             );
           }
@@ -281,7 +281,7 @@ class _PaperPickScreenState extends State<PaperPickScreen> {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_isSwap ? 'Sawal badlein' : 'Sawal shamil karein')),
+        appBar: AppBar(title: Text(_isSwap ? 'Swap question' : 'Add questions')),
         body: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -297,7 +297,7 @@ class _PaperPickScreenState extends State<PaperPickScreen> {
                       _onSearch(v);
                     },
                     decoration: InputDecoration(
-                      hintText: 'Sawal dhoondhein',
+                      hintText: 'Search questions',
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: _search.text.isEmpty
                           ? null

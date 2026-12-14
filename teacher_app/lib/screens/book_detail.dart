@@ -66,13 +66,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Kitab hata dein?'),
-        content: Text('"${b.title}" ki PDF hat jayegi. Is se bane sawal question bank mein rahenge.'),
+        title: const Text('Delete this book?'),
+        content: Text('"${b.title}" PDF will be removed. Questions made from it stay in the question bank.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Haan, hata dein', style: TextStyle(color: AppColors.danger)),
+            child: const Text('Yes, delete', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -148,9 +148,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     const Divider(height: 24),
                     _row(Icons.auto_stories_outlined, 'Pages', '${b.pageCount}'),
                     _row(Icons.bookmarks_outlined, 'Chapters', '${b.nChapters}'),
-                    _row(Icons.quiz_outlined, 'Kul sawal', '${b.nQuestions}'),
+                    _row(Icons.quiz_outlined, 'Total questions', '${b.nQuestions}'),
                     _row(Icons.check_circle_outline, 'Approved', '${b.nApproved}'),
-                    _row(Icons.rate_review_outlined, 'Review baqi', '${b.nPending}'),
+                    _row(Icons.rate_review_outlined, 'Pending review', '${b.nPending}'),
                     if (fmtDate(b.uploaded).isNotEmpty) _row(Icons.event_outlined, 'Upload', fmtDate(b.uploaded)),
                   ],
                 ),
@@ -169,8 +169,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           const Text('Chapters', style: TextStyle(fontWeight: FontWeight.w600)),
                           Text(
                             b.nChapters == 0
-                                ? (admin ? 'Abhi koi nahi. Auto-detect ya khud add karein' : 'Abhi koi chapter nahi')
-                                : '${b.nChapters} chapters${admin ? ' (dekhein aur theek karein)' : ''}',
+                                ? (admin ? 'None yet. Use auto-detect or add them yourself' : 'No chapters yet')
+                                : '${b.nChapters} chapters${admin ? ' (view and edit)' : ''}',
                             style: const TextStyle(color: AppColors.muted, fontSize: 13),
                           ),
                         ],
@@ -191,8 +191,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Sawal banao', style: TextStyle(fontWeight: FontWeight.w600)),
-                          Text('AI se MCQ, short, long sawal', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                          Text('Generate questions', style: TextStyle(fontWeight: FontWeight.w600)),
+                          Text('AI-made MCQ, short and long questions', style: TextStyle(color: AppColors.muted, fontSize: 13)),
                         ],
                       ),
                     ),
@@ -214,7 +214,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           children: [
                             const Text('Review', style: TextStyle(fontWeight: FontWeight.w600)),
                             Text(
-                              b.nPending > 0 ? '${b.nPending} sawal approve hone baqi' : 'Sab sawal approve hain',
+                              b.nPending > 0 ? '${b.nPending} questions waiting for approval' : 'All questions are approved',
                               style: const TextStyle(color: AppColors.muted, fontSize: 13),
                             ),
                           ],
@@ -227,7 +227,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               ],
               if (b.jobs.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                Text('Haali jobs', style: Theme.of(context).textTheme.titleMedium),
+                Text('Recent jobs', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
                 for (final j in b.jobs)
                   Padding(
@@ -250,7 +250,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _delete,
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text('Kitab hata dein'),
+                  label: const Text('Delete book'),
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: AppColors.danger),
                 ),
               ],
@@ -275,10 +275,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         children: const [SkeletonBox(height: 220), SizedBox(height: 12), SkeletonBox(height: 64), SizedBox(height: 10), SkeletonBox(height: 64)],
       );
     } else {
-      body = ErrorState(message: _error ?? 'Kitab nahi mili.', onRetry: _load);
+      body = ErrorState(message: _error ?? 'Book not found.', onRetry: _load);
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Kitab')),
+      appBar: AppBar(title: const Text('Book')),
       body: body,
     );
   }

@@ -36,7 +36,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Nahi', 'No'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('No', 'No'))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(yes)),
         ],
       ),

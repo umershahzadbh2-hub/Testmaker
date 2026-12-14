@@ -23,7 +23,7 @@ class PushService {
   PushService._();
   static final PushService instance = PushService._();
 
-  /// Server ke teacher_push.CHANNEL_ID wala. Android 8+ mein 'Kaam ke updates' naam se dikhta hai.
+  /// Server ke teacher_push.CHANNEL_ID wala. Android 8+ mein 'Job updates' naam se dikhta hai.
   static const String channelId = 'kaam_updates';
 
   bool available = false;
@@ -48,8 +48,8 @@ class PushService {
       final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       await android?.createNotificationChannel(const AndroidNotificationChannel(
         channelId,
-        'Kaam ke updates',
-        description: 'Sawal banne ka kaam khatam ya ruk jane ki ittila',
+        'Job updates',
+        description: 'Alert when a question-generating job finishes or stops',
         importance: Importance.high,
       ));
     } catch (_) {}
@@ -158,13 +158,13 @@ class PushService {
         context: context,
         builder: (ctx) => AlertDialog(
           icon: const Icon(Icons.notifications_active_rounded, color: AppColors.orange, size: 36),
-          title: const Text('Notification chalu karein?'),
+          title: const Text('Turn on notifications?'),
           content: const Text(
-              'Sawal banne ka kaam khatam ho to aap ko phone par ittila mil jaye, chahe app band ho. '
-              'Aap ke sawal ya kitab ki maloomat notification mein nahi bheji jati.'),
+              'Get an alert on your phone when a question-generating job finishes, even if the app is closed. '
+              'Your questions or book details are not sent in notifications.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abhi nahi')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, chalu karein')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, reactivate')),
           ],
         ),
       );
@@ -183,7 +183,7 @@ class PushService {
     s.libraryChanged(); // Home ke chal rahe jobs foran taaza ho jayen
     if (messenger == null) return;
     final n = m.notification;
-    final title = n?.title ?? 'Naya update';
+    final title = n?.title ?? 'New update';
     final body = n?.body ?? '';
     final data = Map<String, dynamic>.from(m.data);
     messenger
@@ -200,7 +200,7 @@ class PushService {
             if (body.isNotEmpty) Text(body, style: const TextStyle(color: Colors.white70)),
           ],
         ),
-        action: SnackBarAction(label: 'Dekhein', textColor: AppColors.orange, onPressed: () => _open(data)),
+        action: SnackBarAction(label: 'View', textColor: AppColors.orange, onPressed: () => _open(data)),
       ));
   }
 
@@ -228,7 +228,7 @@ class PushService {
     final type = '${data['type'] ?? ''}';
     nav.push<void>(MaterialPageRoute(
       builder: (_) => type == 'job_failed'
-          ? JobScreen(jobId: jobId) // fail par asli kaam 'Dobara koshish' hai
+          ? JobScreen(jobId: jobId) // fail par asli kaam 'Try again' hai
           : ReviewScreen(jobId: jobId, title: 'Review'),
     ));
   }

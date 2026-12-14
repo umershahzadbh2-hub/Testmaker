@@ -97,12 +97,12 @@ class _PaperFormScreenState extends State<PaperFormScreen> {
   Future<void> _save() async {
     final title = _title.text.trim();
     final mins = int.tryParse(_duration.text.trim());
-    if (title.isEmpty) return setState(() => _error = 'Paper ka naam likhein.');
-    if (mins == null || mins < 1) return setState(() => _error = 'Waqt (minute) sahi likhein.');
-    if (!_fromJob && _subject == null) return setState(() => _error = 'Subject chunein.');
+    if (title.isEmpty) return setState(() => _error = 'Enter the paper name.');
+    if (mins == null || mins < 1) return setState(() => _error = 'Enter a valid time in minutes.');
+    if (!_fromJob && _subject == null) return setState(() => _error = 'Choose a subject.');
     final randomText = _random.text.trim();
     final random = randomText.isEmpty ? null : int.tryParse(randomText);
-    if (randomText.isNotEmpty && (random == null || random < 1)) return setState(() => _error = 'Random sawal ki tadad sahi likhein.');
+    if (randomText.isNotEmpty && (random == null || random < 1)) return setState(() => _error = 'Enter a valid number of random questions.');
     setState(() {
       _busy = true;
       _error = null;
@@ -135,7 +135,7 @@ class _PaperFormScreenState extends State<PaperFormScreen> {
       _s.libraryChanged();
       if (!mounted) return;
       if (_fromJob && asInt(r['n_pending']) > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${asInt(r['n_pending'])} sawal abhi review baqi hain, woh paper mein nahi aaye.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${asInt(r['n_pending'])} questions are still pending review and were not added to the paper.')));
       }
       await Navigator.of(context).pushReplacement<void, void>(MaterialPageRoute(builder: (_) => PaperEditScreen(paperId: id)));
     } catch (e) {
@@ -150,7 +150,7 @@ class _PaperFormScreenState extends State<PaperFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final heading = _isEdit ? 'Paper ki tafseel' : (_fromJob ? 'Job se paper' : 'Naya paper');
+    final heading = _isEdit ? 'Paper details' : (_fromJob ? 'Paper from job' : 'New paper');
     return Scaffold(
       appBar: AppBar(title: Text(heading)),
       body: Align(
@@ -165,8 +165,8 @@ class _PaperFormScreenState extends State<PaperFormScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: AppCard(
                     child: Text(
-                      '${widget.nApproved} approved sawal, ${widget.approvedMarks ?? 0} number'
-                      '${widget.targetMarks != null ? ' (target ${widget.targetMarks})' : ''}. Sirf approved sawal paper mein lagte hain.',
+                      '${widget.nApproved} approved questions, ${widget.approvedMarks ?? 0} marks'
+                      '${widget.targetMarks != null ? ' (target ${widget.targetMarks})' : ''}. Only approved questions go into a paper.',
                       style: const TextStyle(color: AppColors.muted),
                     ),
                   ),
@@ -174,7 +174,7 @@ class _PaperFormScreenState extends State<PaperFormScreen> {
               TextField(
                 controller: _title,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Paper ka naam'),
+                decoration: const InputDecoration(labelText: 'Paper name'),
               ),
               const SizedBox(height: 12),
               TextField(controller: _exam, decoration: const InputDecoration(labelText: 'Exam / Term (optional)', hintText: 'Mid Term, Monthly Test')),
@@ -198,12 +198,12 @@ class _PaperFormScreenState extends State<PaperFormScreen> {
                       borderRadius: BorderRadius.circular(12),
                       child: InputDecorator(
                         decoration: InputDecoration(
-                          labelText: 'Tareekh (optional)',
+                          labelText: 'Date (optional)',
                           suffixIcon: (_date == null)
                               ? const Icon(Icons.event_rounded)
                               : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _date = null)),
                         ),
-                        child: Text(_date == null ? 'Chunein' : fmtDate(_date)),
+                        child: Text(_date == null ? 'Choose' : fmtDate(_date)),
                       ),
                     ),
                   ),
@@ -213,21 +213,21 @@ class _PaperFormScreenState extends State<PaperFormScreen> {
                     child: TextField(
                       controller: _duration,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Waqt (min)'),
+                      decoration: const InputDecoration(labelText: 'Time (min)'),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              TextField(controller: _instr, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Hidayat (optional)')),
+              TextField(controller: _instr, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Instructions (optional)')),
               if (!_isEdit && !_fromJob) ...[
                 const SizedBox(height: 12),
                 TextField(
                   controller: _random,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                    labelText: 'Random sawal (optional)',
-                    helperText: 'Khali chhorein to paper khali banega, phir aap khud sawal chunenge.',
+                    labelText: 'Random questions (optional)',
+                    helperText: 'Leave empty to create an empty paper, then choose the questions yourself.',
                     helperMaxLines: 2,
                   ),
                 ),
@@ -242,7 +242,7 @@ class _PaperFormScreenState extends State<PaperFormScreen> {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 child: _busy
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                    : Text(_isEdit ? 'Save karein' : 'Paper banayein'),
+                    : Text(_isEdit ? 'Save' : 'Make paper'),
               ),
             ],
           ),

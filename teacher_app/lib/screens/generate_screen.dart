@@ -9,7 +9,7 @@ import '../widgets.dart';
 import 'chapter_editor.dart' show PageStepper;
 import 'job_screen.dart';
 
-/// "Sawal banao": tadad + number, kitab ka hissa, zaban, mushkil. Kul sawal/number saath saath dikhta hai.
+/// "Generate questions": tadad + number, kitab ka hissa, zaban, mushkil. Kul sawal/number saath saath dikhta hai.
 class GenerateScreen extends StatefulWidget {
   const GenerateScreen({super.key, required this.bookId, required this.bookTitle, required this.pageCount});
   final int bookId;
@@ -43,14 +43,14 @@ class _GenerateScreenState extends State<GenerateScreen> {
   String? _error;
 
   static const _scopes = [
-    ['whole', 'Poori kitab'],
-    ['first_half', 'Pehla aadha'],
-    ['second_half', 'Doosra aadha'],
-    ['selected', 'Chapters chunein'],
+    ['whole', 'Whole book'],
+    ['first_half', 'First half'],
+    ['second_half', 'Second half'],
+    ['selected', 'Choose chapters'],
     ['pages', 'Page range'],
   ];
   static const _languages = [
-    ['same', 'Kitab wali'],
+    ['same', 'Same as book'],
     ['urdu', 'Urdu'],
     ['english', 'English'],
   ];
@@ -106,15 +106,15 @@ class _GenerateScreenState extends State<GenerateScreen> {
 
   /// Phone par hi aam galtiyan pakar lo (server phir bhi jaanchta hai).
   String? _validate() {
-    if (_totalQ == 0) return 'Kam az kam ek qisam ke sawal 1 ya zyada rakhein.';
-    if (_nMcq > 0 && _mMcq < 1) return 'MCQ ke number (marks) 1 ya zyada likhein.';
-    if (_nShort > 0 && _mShort < 1) return 'Short sawal ke number (marks) 1 ya zyada likhein.';
-    if (_nLong > 0 && _mLong < 1) return 'Long sawal ke number (marks) 1 ya zyada likhein.';
-    if (_scope == 'selected' && _chosen.isEmpty) return 'Kam az kam ek chapter chunein.';
+    if (_totalQ == 0) return 'Keep at least one question type at 1 or more.';
+    if (_nMcq > 0 && _mMcq < 1) return 'Enter marks of 1 or more for MCQ.';
+    if (_nShort > 0 && _mShort < 1) return 'Enter marks of 1 or more for short questions.';
+    if (_nLong > 0 && _mLong < 1) return 'Enter marks of 1 or more for long questions.';
+    if (_scope == 'selected' && _chosen.isEmpty) return 'Choose at least one chapter.';
     if (_scope == 'pages') {
-      if (_pFrom < 1 || _pTo < 1) return 'Page number 1 ya zyada hone chahiye.';
-      if (_pFrom > _pTo) return 'Shuru ka page aakhri page se bara nahi ho sakta.';
-      if (widget.pageCount > 0 && _pTo > widget.pageCount) return 'Kitab mein sirf ${widget.pageCount} pages hain.';
+      if (_pFrom < 1 || _pTo < 1) return 'Page number must be 1 or more.';
+      if (_pFrom > _pTo) return 'The start page cannot be greater than the end page.';
+      if (widget.pageCount > 0 && _pTo > widget.pageCount) return 'The book has only ${widget.pageCount} pages.';
     }
     return null;
   }
@@ -185,8 +185,8 @@ class _GenerateScreenState extends State<GenerateScreen> {
   Widget _typeRow(String label, int n, int m, ValueChanged<int> onN, ValueChanged<int> onM) {
     return LayoutBuilder(builder: (context, c) {
       final narrow = c.maxWidth < 330;
-      final count = PageStepper(label: '$label ki tadad', value: n, min: 0, max: 999, onChanged: onN);
-      final marks = PageStepper(label: 'Har ek ke number', value: m, min: 1, max: 100, onChanged: onM, enabled: n > 0);
+      final count = PageStepper(label: 'Number of $label', value: n, min: 0, max: 999, onChanged: onN);
+      final marks = PageStepper(label: 'Marks for each', value: m, min: 1, max: 100, onChanged: onM, enabled: n > 0);
       return Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: narrow
@@ -218,7 +218,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
   Widget _scopeBody() {
     if (_scope == 'selected') {
       if (_chapters.isEmpty) {
-        return const Text('Is kitab ke chapters abhi nahi hain. Pehle Chapters screen se chapters banwa lein, ya "Poori kitab" chunein.',
+        return const Text('This book has no chapters yet. Create chapters in the Chapters screen first, or choose "Whole book".',
             style: TextStyle(color: AppColors.muted));
       }
       return Column(
@@ -248,17 +248,17 @@ class _GenerateScreenState extends State<GenerateScreen> {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: PageStepper(label: 'Page se', value: _pFrom, min: 1, max: widget.pageCount < 1 ? 1 : widget.pageCount, onChanged: (v) => setState(() => _pFrom = v))),
+          Expanded(child: PageStepper(label: 'From page', value: _pFrom, min: 1, max: widget.pageCount < 1 ? 1 : widget.pageCount, onChanged: (v) => setState(() => _pFrom = v))),
           const SizedBox(width: 12),
-          Expanded(child: PageStepper(label: 'Page tak', value: _pTo, min: 1, max: widget.pageCount < 1 ? 1 : widget.pageCount, onChanged: (v) => setState(() => _pTo = v))),
+          Expanded(child: PageStepper(label: 'To page', value: _pTo, min: 1, max: widget.pageCount < 1 ? 1 : widget.pageCount, onChanged: (v) => setState(() => _pTo = v))),
         ],
       );
     }
     final txt = _scope == 'whole'
-        ? 'Poori kitab (${widget.pageCount} pages) se sawal banenge.'
+        ? 'Questions will be made from the whole book (${widget.pageCount} pages).'
         : _scope == 'first_half'
-            ? 'Kitab ke pehle aadhe hisse se sawal banenge.'
-            : 'Kitab ke doosre aadhe hisse se sawal banenge.';
+            ? 'Questions will be made from the first half of the book.'
+            : 'Questions will be made from the second half of the book.';
     return Text(txt, style: const TextStyle(color: AppColors.muted));
   }
 
@@ -273,27 +273,27 @@ class _GenerateScreenState extends State<GenerateScreen> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
             if (limitHit) ...[
-              const OfflineBanner(message: 'Aaj ki had poori ho gayi. Kal dobara sawal bana sakenge.'),
+              const OfflineBanner(message: 'Today limit is reached. You can generate questions again tomorrow.'),
               const SizedBox(height: 12),
             ] else if (_jobsLeft != null) ...[
-              Text('Aaj ki baqi requests: $_jobsLeft', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+              Text('Requests left today: $_jobsLeft', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
               const SizedBox(height: 8),
             ],
             _section(
-              'Kitne sawal?',
+              'How many questions?',
               Column(children: [
                 _typeRow('MCQ', _nMcq, _mMcq, (v) => setState(() => _nMcq = v), (v) => setState(() => _mMcq = v)),
                 _typeRow('Short', _nShort, _mShort, (v) => setState(() => _nShort = v), (v) => setState(() => _mShort = v)),
                 _typeRow('Long', _nLong, _mLong, (v) => setState(() => _nLong = v), (v) => setState(() => _mLong = v)),
               ]),
             ),
-            _section('Kitab ka hissa', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _section('Part of the book', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _chips(_scopes, _scope, (v) => setState(() => _scope = v)),
               const SizedBox(height: 10),
               _scopeBody(),
             ])),
-            _section('Zaban', _chips(_languages, _language, (v) => setState(() => _language = v))),
-            _section('Mushkil', _chips(_difficulties, _difficulty, (v) => setState(() => _difficulty = v))),
+            _section('Language', _chips(_languages, _language, (v) => setState(() => _language = v))),
+            _section('Difficulty', _chips(_difficulties, _difficulty, (v) => setState(() => _difficulty = v))),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -337,7 +337,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
     }
     final ready = !_loading && _loadError == null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Sawal banao')),
+      appBar: AppBar(title: const Text('Generate questions')),
       body: body,
       bottomNavigationBar: !ready
           ? null
@@ -354,8 +354,8 @@ class _GenerateScreenState extends State<GenerateScreen> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Kul $_totalQ sawal', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                            Text('Kul $_totalMarks number', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                            Text('Total $_totalQ questions', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                            Text('Total $_totalMarks marks', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -367,7 +367,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
                           icon: _busy
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                               : const Icon(Icons.auto_awesome_rounded),
-                          label: Text(_busy ? 'Shuru ho raha hai...' : 'Sawal banao'),
+                          label: Text(_busy ? 'Starting...' : 'Generate questions'),
                         ),
                       ),
                     ],

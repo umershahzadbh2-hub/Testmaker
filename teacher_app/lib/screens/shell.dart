@@ -24,7 +24,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _index = 0;
 
-  List<String> get _titles => [tr('Home'), tr('Books'), tr('Sawal'), tr('Papers'), tr('Account')];
+  List<String> get _titles => [tr('Home'), tr('Books'), tr('Questions'), tr('Papers'), tr('Account')];
 
   @override
   void initState() {
@@ -60,7 +60,7 @@ class _ShellState extends State<Shell> {
         destinations: [
           NavigationDestination(icon: const Icon(Icons.dashboard_outlined), selectedIcon: const Icon(Icons.dashboard_rounded), label: tr('Home')),
           NavigationDestination(icon: const Icon(Icons.menu_book_outlined), selectedIcon: const Icon(Icons.menu_book_rounded), label: tr('Books')),
-          NavigationDestination(icon: const Icon(Icons.quiz_outlined), selectedIcon: const Icon(Icons.quiz_rounded), label: tr('Sawal')),
+          NavigationDestination(icon: const Icon(Icons.quiz_outlined), selectedIcon: const Icon(Icons.quiz_rounded), label: tr('Questions')),
           NavigationDestination(icon: const Icon(Icons.description_outlined), selectedIcon: const Icon(Icons.description_rounded), label: tr('Papers')),
           NavigationDestination(
             icon: Badge(isLabelVisible: mustChange, child: const Icon(Icons.person_outline)),
@@ -90,8 +90,8 @@ class ComingSoon extends StatelessWidget {
   Widget build(BuildContext context) {
     return EmptyState(
       icon: icon,
-      title: '$title: jald aa raha hai',
-      message: 'Yeh hissa aglay phases mein banega.',
+      title: '$title: coming soon',
+      message: 'This part will be built in a later phase.',
       action: Wrap(
         alignment: WrapAlignment.center,
         spacing: 8,

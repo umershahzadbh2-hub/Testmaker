@@ -153,14 +153,14 @@ class _PapersTabState extends State<PapersTab> {
           children: [
             ListTile(
               leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.orange),
-              title: const Text('AI ke sawalon se (job)'),
-              subtitle: const Text('Review ke baad approved sawal ka paper'),
+              title: const Text('From AI questions (job)'),
+              subtitle: const Text('A paper from approved questions after review'),
               onTap: () => Navigator.pop(ctx, 'job'),
             ),
             ListTile(
               leading: const Icon(Icons.edit_note_rounded, color: AppColors.navy),
-              title: const Text('Khud banayein'),
-              subtitle: const Text('Question bank se sawal chun kar'),
+              title: const Text('Build it yourself'),
+              subtitle: const Text('Pick questions from the question bank'),
               onTap: () => Navigator.pop(ctx, 'self'),
             ),
           ],
@@ -171,7 +171,7 @@ class _PapersTabState extends State<PapersTab> {
     if (how == 'self') {
       if (_subjects.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_s.isAdmin ? 'Pehle Books tab se ek subject banayein.' : 'School admin ne abhi koi subject nahi banaya.'),
+          content: Text(_s.isAdmin ? 'Create a subject from the Books tab first.' : 'The school admin has not created any subject yet.'),
         ));
         return;
       }
@@ -193,14 +193,14 @@ class _PapersTabState extends State<PapersTab> {
   }
 
   Widget _subjectChip() {
-    final name = _sid == null ? 'Sab' : _subjects.firstWhere((s) => s.id == _sid, orElse: () => Subject(id: 0, name: 'Sab')).name;
+    final name = _sid == null ? 'All' : _subjects.firstWhere((s) => s.id == _sid, orElse: () => Subject(id: 0, name: 'All')).name;
     return PopupMenuButton<int>(
       onSelected: (v) {
         setState(() => _sid = v == 0 ? null : v);
         _load();
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(value: 0, child: Text('Sab')),
+        const PopupMenuItem(value: 0, child: Text('All')),
         for (final s in _subjects) PopupMenuItem(value: s.id, child: Text(s.name)),
       ],
       child: Chip(
@@ -236,8 +236,8 @@ class _PapersTabState extends State<PapersTab> {
                 Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 4, children: [
-                  pill('${p.nQuestions} sawal'),
-                  pill('${p.totalMarks} number', color: AppColors.orange),
+                  pill('${p.nQuestions} questions'),
+                  pill('${p.totalMarks} marks', color: AppColors.orange),
                   if (p.differs && p.targetMarks != null) pill('Target ${p.targetMarks}', color: AppColors.danger),
                   if (_s.isAdmin && p.owner.isNotEmpty) pill('@${p.owner}', color: AppColors.muted),
                 ]),
@@ -252,13 +252,13 @@ class _PapersTabState extends State<PapersTab> {
 
   Widget _emptyBody() {
     if (_q.isNotEmpty || _sid != null) {
-      return const EmptyState(icon: Icons.search_off_rounded, title: 'Koi paper nahi mila', message: 'Search ya filter badal kar dekhein.');
+      return const EmptyState(icon: Icons.search_off_rounded, title: 'No papers found', message: 'Try changing the search or filter.');
     }
     return EmptyState(
       icon: Icons.description_outlined,
-      title: 'Abhi koi paper nahi',
-      message: 'Approved sawalon se paper banayein.',
-      action: FilledButton(onPressed: _new, child: const Text('Naya paper')),
+      title: 'No papers yet',
+      message: 'Make a paper from approved questions.',
+      action: FilledButton(onPressed: _new, child: const Text('New paper')),
     );
   }
 
@@ -282,7 +282,7 @@ class _PapersTabState extends State<PapersTab> {
                     child: Center(
                       child: _loadingMore
                           ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                          : Text('Kul $_total paper', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                          : Text('Total $_total papers', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                     ),
                   );
                 }
@@ -301,7 +301,7 @@ class _PapersTabState extends State<PapersTab> {
         backgroundColor: AppColors.orange,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Naya paper'),
+        label: const Text('New paper'),
       ),
       body: Align(
         alignment: Alignment.topCenter,
@@ -319,7 +319,7 @@ class _PapersTabState extends State<PapersTab> {
                   },
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Paper dhoondhein',
+                    hintText: 'Search papers',
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: _search.text.isEmpty
                         ? null
@@ -408,8 +408,8 @@ class _JobPickSheetState extends State<_JobPickSheet> {
     } else if (_jobs.isEmpty) {
       body = const EmptyState(
         icon: Icons.auto_awesome_outlined,
-        title: 'Abhi koi job nahi',
-        message: 'Pehle Books tab se kitab chun kar sawal banwayein.',
+        title: 'No jobs yet',
+        message: 'Pick a book from the Books tab and generate questions first.',
       );
     } else {
       body = ListView(
@@ -419,7 +419,7 @@ class _JobPickSheetState extends State<_JobPickSheet> {
             ListTile(
               leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.orange),
               title: Text(j.bookTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${j.made} sawal  |  ${jobStatusLabel(j.status)}'),
+              subtitle: Text('${j.made} questions  |  ${jobStatusLabel(j.status)}'),
               onTap: () => Navigator.pop(context, j),
             ),
         ],
@@ -433,7 +433,7 @@ class _JobPickSheetState extends State<_JobPickSheet> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Align(alignment: Alignment.centerLeft, child: Text('Kaun si job se paper banayein?', style: Theme.of(context).textTheme.titleMedium)),
+              child: Align(alignment: Alignment.centerLeft, child: Text('Make a paper from which job?', style: Theme.of(context).textTheme.titleMedium)),
             ),
             Flexible(child: body),
           ],

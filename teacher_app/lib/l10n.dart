@@ -2,7 +2,7 @@
 /// tr('Roman Urdu text') English mein badalta hai (neeche ki lughat se), tr('Roman', 'English') seedha dono deta hai.
 /// Jo text lughat mein nahi, wo Roman Urdu hi dikhta hai. Server ke apne jawabi messages Roman Urdu mein aate hain.
 class Lang {
-  static String code = 'ur';
+  static String code = 'en';
   static bool get isEn => code == 'en';
 }
 

@@ -58,9 +58,9 @@ class QuestionView extends StatelessWidget {
           runSpacing: 6,
           children: [
             pill(qtypeLabel(q.qtype)),
-            pill('${q.marks} number', color: AppColors.orange),
+            pill('${q.marks} marks', color: AppColors.orange),
             pill(levelLabel(q.difficulty), color: AppColors.muted),
-            pill(q.approved ? 'Approved' : 'Review baqi', color: q.approved ? AppColors.ok : AppColors.orange),
+            pill(q.approved ? 'Approved' : 'Pending review', color: q.approved ? AppColors.ok : AppColors.orange),
           ],
         ),
         if (meta.isNotEmpty) ...[
@@ -83,7 +83,7 @@ class QuestionView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(q.isMcq ? 'Wazahat' : 'Jawab / key points', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                Text(q.isMcq ? 'Explanation' : 'Answer / key points', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                 const SizedBox(height: 4),
                 smartText(q.answerNote, style: const TextStyle(fontSize: 14)),
               ],
