@@ -19,6 +19,38 @@ jobs:
           M=build_app/android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' $M
           sed -i 's#android:label="admin_app"#android:label="TM Admin"#' $M
+      - name: Plugins ka compileSdk 36 karo (file_picker wala error)
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          g = Path("build_app/android/build.gradle.kts")
+          t = g.read_text()
+          block = '''subprojects {
+              afterEvaluate {
+                  if (plugins.hasPlugin("com.android.library")) {
+                      extensions.findByName("android")?.withGroovyBuilder { "compileSdkVersion"(36) }
+                  }
+              }
+          }
+
+          '''
+          # ye block pehle "subprojects {" se PEHLE aana zaroori hai
+          m = re.search(r"^subprojects\s*\{", t, flags=re.M)
+          t = t[:m.start()] + block + t[m.start():] if m else t + "\n" + block
+          # lint crash se bachao (teacher app mein bhi yehi hai)
+          t += '''
+          subprojects {
+              tasks.configureEach {
+                  if (name.startsWith("lintVital") || name.startsWith("lintAnalyze")) {
+                      enabled = false
+                  }
+              }
+          }
+          '''
+          g.write_text(t)
+          PY
       - run: flutter pub get && flutter build apk --release
         working-directory: build_app
       - uses: actions/upload-artifact@v4
