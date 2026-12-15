@@ -219,7 +219,7 @@ class RegenerateTests(ScanAIBase):
         q = Question.objects.filter(generation=job, qtype="MCQ").first()
         old = q.text
         seen = []
-        ai = FakeAI()
+        ai = FakeAI(seed=99)      # alag seed: job wale sawal dobara na bane
         inner = ai.__call__
 
         def spy(block, ask, system=None):

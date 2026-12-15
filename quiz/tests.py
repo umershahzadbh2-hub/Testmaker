@@ -207,8 +207,8 @@ def _words(rng, n=9):
 
 class FakeAI:
     """_call_ai ki jagah: ask mein likhi tadad ke mutabiq bilkul alag alag sawal banata hai."""
-    def __init__(self, short_by=None, bad_mcq=False, dup_first=False, fail_times=0, fail_exc=None, on_call=None):
-        self.calls, self.rng = 0, _random.Random(7)
+    def __init__(self, short_by=None, bad_mcq=False, dup_first=False, fail_times=0, fail_exc=None, on_call=None, seed=7):
+        self.calls, self.rng = 0, _random.Random(seed)
         self.short_by, self.bad_mcq, self.dup_first = short_by or {}, bad_mcq, dup_first
         self.fail_times, self.fail_exc, self.on_call = fail_times, fail_exc, on_call
         self.asks = []
@@ -623,7 +623,7 @@ class ReviewTests(EngineBase):
         q = Question.objects.filter(generation=self.job_obj, qtype="SHORT").first()
         old_text, pk, marks, ch = q.text, q.pk, q.marks, q.chapter_id
         Question.objects.filter(pk=pk).update(approved=True)
-        with mock.patch("quiz.services._call_ai", FakeAI()):
+        with mock.patch("quiz.services._call_ai", FakeAI(seed=99)):      # alag seed: job wale sawal dobara na bane
             r = self.client.post(reverse("question_regenerate", args=[pk]), {"next": self.url})
         self.assertRedirects(r, self.url)
         q.refresh_from_db()
@@ -644,7 +644,7 @@ class ReviewTests(EngineBase):
 
     def test_regenerate_mcq_gets_valid_options(self):
         q = Question.objects.filter(generation=self.job_obj, qtype="MCQ").first()
-        with mock.patch("quiz.services._call_ai", FakeAI()):
+        with mock.patch("quiz.services._call_ai", FakeAI(seed=99)):      # alag seed: job wale sawal dobara na bane
             services.regenerate_question(q)
         q.refresh_from_db()
         self.assertTrue(q.option_a and q.option_b and q.option_c and q.option_d and q.correct == "B")
@@ -1036,7 +1036,8 @@ class OnlineTestsHiddenTests(TestCase):
     def test_nav_order(self):
         html = self.client.get(reverse("dashboard")).content.decode()
         nav = html[html.index("<nav>"):html.index("</nav>")]
-        pos = [nav.index(t) for t in ("Kitabein", "Sawal", "Paper")]
+        # ">Paper</a>" (sirf "Paper" nahi): warna "⚡ Quick Paper" pehle mil jata hai
+        pos = [nav.index(t) for t in ("Kitabein", ">Sawal</a>", ">Paper</a>")]
         self.assertEqual(pos, sorted(pos))
 
 
