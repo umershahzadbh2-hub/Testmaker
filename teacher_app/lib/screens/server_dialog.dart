@@ -61,7 +61,7 @@ class _ServerDialogState extends State<_ServerDialog> {
       if (res.statusCode == 200 && data is Map && data['ok'] == true) {
         _say(tr('Server jawab de raha hai.', 'Server is responding.'), AppColors.ok);
       } else {
-        _say(tr('Link khula, lekin yeh Test Maker server nahi lagta (${res.statusCode}).',
+        _say(tr('The link opened, but it does not look like a Test Maker server (${res.statusCode}).',
             'Link opened, but it does not look like a Test Maker server (${res.statusCode}).'), AppColors.danger);
       }
     } on TimeoutException {
@@ -96,7 +96,7 @@ class _ServerDialogState extends State<_ServerDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr('Server ka naya link yahan likhein. Dobara APK banane ki zaroorat nahi.',
+              tr('Enter the new server link here. There is no need to build the APK again.',
                   'Enter the new server link here. No need to rebuild the APK.'),
               style: const TextStyle(color: AppColors.muted, fontSize: 13),
             ),

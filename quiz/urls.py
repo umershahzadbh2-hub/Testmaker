@@ -4,6 +4,8 @@ from . import views as v
 from . import views_api as api
 from . import library
 
+from . import api_owner as owner_api
+
 urlpatterns = [
     path("", v.dashboard, name="dashboard"),
     path("signup/", v.signup, name="signup"),
@@ -88,6 +90,20 @@ urlpatterns = [
     path("jobs/<int:job_pk>/paper/", v.paper_from_job, name="job_paper"),
 
     # Teacher Android app (JSON API, Bearer token)
+    path("api/owner/plans/new/", owner_api.new_plan, name="api_owner_new_plan"),
+    path("api/owner/schools/new/", owner_api.new_school, name="api_owner_new_school"),
+    path("api/owner/schools/<int:pk>/users/", owner_api.users, name="api_owner_users"),
+    path("api/owner/schools/<int:pk>/test-key/", owner_api.test_key, name="api_owner_test_key"),
+    path("api/owner/users/<int:pk>/block/", owner_api.block_user, name="api_owner_block_user"),
+    path("api/owner/users/<int:pk>/password/", owner_api.reset_password, name="api_owner_reset_password"),
+    path("api/owner/ai/", owner_api.ai_report, name="api_owner_ai_report"),
+    path("api/owner/notify/", owner_api.notify, name="api_owner_notify"),
+    path("api/owner/stats/", owner_api.stats, name="api_owner_stats"),
+    path("api/owner/schools/", owner_api.schools, name="api_owner_schools"),
+    path("api/owner/schools/<int:pk>/plan/", owner_api.set_plan, name="api_owner_set_plan"),
+    path("api/owner/schools/<int:pk>/key/", owner_api.set_key, name="api_owner_set_key"),
+    path("api/owner/plans/", owner_api.plans, name="api_owner_plans"),
+    path("api/owner/plans/<int:pk>/", owner_api.edit_plan, name="api_owner_edit_plan"),
     path("api/teacher/login/", api.login, name="api_teacher_login"),
     path("api/teacher/logout/", api.logout, name="api_teacher_logout"),
     path("api/teacher/register/", api.register, name="api_teacher_register"),

@@ -1,0 +1,27 @@
+name: Build Admin APK
+on:
+  workflow_dispatch:
+  push:
+    paths: ["admin_app/**", ".github/workflows/build_admin_apk.yml"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - run: |
+          flutter create --org com.testmaker --project-name admin_app --platforms android build_app
+          rm -rf build_app/test build_app/lib
+          cp -r admin_app/lib admin_app/pubspec.yaml build_app/
+          M=build_app/android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' $M
+          sed -i 's#android:label="admin_app"#android:label="TM Admin"#' $M
+      - run: flutter pub get && flutter build apk --release
+        working-directory: build_app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-apk
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk

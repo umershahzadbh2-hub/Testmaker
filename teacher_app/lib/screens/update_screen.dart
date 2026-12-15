@@ -25,7 +25,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
     } catch (_) {}
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr('Link khul nahi saka. School admin se naya version maangein.',
+          content: Text(tr('Could not open the link. Ask your school admin for the new version.',
               'Could not open the link. Ask your school admin for the new version.'))));
     }
   }
@@ -41,7 +41,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
     final info = AppScope.of(context).info;
     final msg = info.updateMessage.isNotEmpty
         ? info.updateMessage
-        : tr('Is app ka naya version aa gaya hai. Purana version ab nahi chalega.',
+        : tr('A new version of this app is available. The old version will no longer work.',
             'A new version of this app is available. This old version can no longer be used.');
     return Scaffold(
       body: SafeArea(

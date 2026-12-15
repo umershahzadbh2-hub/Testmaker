@@ -57,7 +57,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Cache saaf karein?', 'Clear cache?')),
-        content: Text(tr('Net band par dikhne wali purani lists hat jayengi. Login, downloads aur sawal/papers server par waise hi rehte hain.',
+        content: Text(tr('Old lists shown while offline will be removed. Your login, downloads, questions and papers on the server stay as they are.',
             'Saved offline lists will be removed. Your login, downloads, questions and papers are not affected.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('No', 'No'))),

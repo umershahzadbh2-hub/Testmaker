@@ -52,7 +52,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   Future<void> _deleteAll() async {
     if (!await _confirm(tr('Sab PDF hatayen?', 'Delete all PDFs?'),
-        tr('Phone se sab save ki hui PDF hat jayengi. Paper server par rehta hai.',
+        tr('All saved PDFs will be removed from this phone. Your papers stay on the server.',
             'All saved PDFs will be removed from this phone. Papers stay on the server.'),
         tr('Haan, sab hatayen', 'Yes, delete all'))) return;
     await Downloads.clearAll();
@@ -76,7 +76,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               ? EmptyState(
                   icon: Icons.download_done_rounded,
                   title: tr('Abhi koi PDF save nahi', 'No saved PDFs yet'),
-                  message: tr('Paper ya answer key ki PDF banayein, wo yahan phone mein save ho jati hai.',
+                  message: tr('Create a PDF of a paper or answer key and it will be saved here on your phone.',
                       'When you make a paper or answer key PDF, it is saved here on your phone.'),
                 )
               : RefreshIndicator(

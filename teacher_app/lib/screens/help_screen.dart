@@ -14,45 +14,45 @@ class _Faq {
 
 const _faqs = <_Faq>[
   _Faq(
-    'Kitab ki PDF upload nahi ho rahi?',
+    'Book PDF not uploading?',
     'The book PDF will not upload?',
-    'PDF 50 MB se chhoti, asli PDF aur bina password ki honi chahiye. Upload sirf school admin kar sakta hai. Net toote to dobara koshish karein.',
+    'The PDF must be under 50 MB, a genuine PDF and without a password. Only the school admin can upload. If the connection drops, try again.',
     'The PDF must be a real PDF, under 50 MB and without a password. Only the school admin can upload. If the connection drops, try again.',
   ),
   _Faq(
-    'Sawal kam ya ghalat kyun bane?',
+    'Too few or wrong questions?',
     'Why are there fewer or wrong questions?',
-    'Pehle chapters theek karein, phir sirf zaroori hissa chunein. AI ka free quota khatam ho to message aata hai: thori der baad Retry karein. Har sawal Review mein khud dekh kar approve karein.',
+    'Fix the chapters first, then select only the part you need. If the free AI quota runs out you will see a message: tap Retry after a while. Check and approve every question yourself in Review.',
     'Fix the chapters first, then choose only the part you need. If the AI quota runs out you will see a message: retry after a while. Always check each question in Review before approving.',
   ),
   _Faq(
-    'Request "Fail" kyun dikha rahi hai?',
+    'Why does a request show \"Fail\"?',
     'Why does a request show "Failed"?',
-    'Server restart ya net ke masle se request ruk sakti hai. Request screen par Retry dabayein. Roz ki had Retry par nahi ghatti.',
+    'A server restart or network problem can stop a request. Tap Retry on the request screen. A retry does not reduce your daily limit.',
     'A server restart or network problem can stop a request. Tap Retry on the request screen. Retry does not use up your daily limit.',
   ),
   _Faq(
-    'Urdu paper ki PDF kaise banayein?',
+    'How do I make an Urdu paper PDF?',
     'How do I print an Urdu paper?',
-    'Urdu paper ka print page khulta hai (Nastaleeq ke sath). Wahan upar se Print ya PDF share dabayein.',
+    'The Urdu paper opens a print page (in Nastaleeq). Use Print or PDF share at the top of that page.',
     'Urdu papers open as a print page (in Nastaleeq). Use Print or PDF share at the top.',
   ),
   _Faq(
-    'Net band ho to kya chalta hai?',
     'What works without internet?',
-    'Pehle dekhi hui lists (books, chapters, papers) aur khuli hui paper details dikhti hain. Save ki hui PDF "Mere downloads" se print ya share hoti hai. Badlav (edit, approve, banana) ke liye net chahiye.',
+    'What works without internet?',
+    'Lists you viewed earlier (books, chapters, papers) and opened paper details are shown. Saved PDFs can be printed or shared from \"My downloads\". Changes (edit, approve, create) need internet.',
     'Lists you opened before (books, chapters, papers) and opened papers still show. Saved PDFs can be printed or shared from My downloads. Changes (edit, approve, create) need internet.',
   ),
   _Faq(
-    'Password bhool gaya?',
+    'Forgot your password?',
     'I forgot my password',
-    'School admin Teachers screen se naya aarzi password de sakta hai. Login ke baad apna password badal lein.',
+    'The school admin can give you a new temporary password from the Teachers screen. Change it after you log in.',
     'The school admin can set a temporary password from the Teachers screen. Change it after you log in.',
   ),
   _Faq(
-    'Sawal tayyar hone ka alert nahi aata?',
+    'Not getting the alert when questions are ready?',
     'I do not get question-ready alerts',
-    'Settings > Notifications mein ijazat chalu karein. Kuch phones mein battery saver app band kar deta hai: usi screen ki battery help dekhein.',
+    'Allow notifications in Settings > Notifications. On some phones the battery saver closes the app: see the battery help on that screen.',
     'Allow notifications in Settings > Notifications. Some phones stop apps to save battery: see the battery help on that screen.',
   ),
 ];
@@ -130,10 +130,10 @@ class _HelpScreenState extends State<HelpScreen> {
           AppCard(
             child: Column(
               children: [
-                _step(1, Icons.upload_file_rounded, 'Kitab ki PDF upload (school admin)', 'Upload the book PDF (school admin)'),
-                _step(2, Icons.list_alt_rounded, 'Chapters theek karein ya auto-detect', 'Fix chapters or use auto-detect'),
-                _step(3, Icons.auto_awesome_rounded, 'Sawal banwayein (AI)', 'Generate questions (AI)'),
-                _step(4, Icons.rate_review_rounded, 'Review: edit aur approve', 'Review: edit and approve'),
+                _step(1, Icons.upload_file_rounded, 'Upload a book PDF (school admin)', 'Upload the book PDF (school admin)'),
+                _step(2, Icons.list_alt_rounded, 'Fix chapters or auto-detect', 'Fix chapters or use auto-detect'),
+                _step(3, Icons.auto_awesome_rounded, 'Generate questions (AI)', 'Generate questions (AI)'),
+                _step(4, Icons.rate_review_rounded, 'Review: edit and approve', 'Review: edit and approve'),
                 _step(5, Icons.description_rounded, 'Make paper', 'Build the paper'),
                 _step(6, Icons.print_rounded, 'Print, PDF, answer key, award list', 'Print, PDF, answer key, award list'),
               ],
@@ -172,11 +172,11 @@ class _HelpScreenState extends State<HelpScreen> {
           AppCard(
             child: Column(
               children: [
-                _perm(Icons.notifications_rounded, 'Notifications: sawal tayyar hone ka alert. Android 13+ par ijazat poochi jati hai. Settings > Notifications se chalu/band karein.',
+                _perm(Icons.notifications_rounded, 'Notifications: an alert when questions are ready. Android 13+ asks for permission. Turn it on or off in Settings > Notifications.',
                     'Notifications: alert when your questions are ready. Android 13+ asks for permission. Turn it on or off in Settings > Notifications.'),
-                _perm(Icons.folder_open_rounded, 'Files: PDF chunne ke liye phone ka apna picker khulta hai, koi khaas ijazat nahi chahiye.',
+                _perm(Icons.folder_open_rounded, 'Files: your phone\'s own file picker opens to choose a PDF, no special permission needed.',
                     'Files: the phone\'s own picker opens to choose a PDF; no special permission is needed.'),
-                _perm(Icons.wifi_rounded, 'Internet: upload, sawal banane aur paper ke liye zaroori hai.',
+                _perm(Icons.wifi_rounded, 'Internet: needed for uploading, generating questions and making papers.',
                     'Internet: needed for uploading, generating questions and papers.'),
               ],
             ),
