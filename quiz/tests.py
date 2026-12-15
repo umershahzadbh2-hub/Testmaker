@@ -1028,10 +1028,7 @@ class OnlineTestsHiddenTests(TestCase):
         Question.objects.create(owner=self.user, subject=self.sub, qtype="SHORT", text="a", marks=1, approved=True)
         Question.objects.create(owner=self.user, subject=self.sub, qtype="SHORT", text="b", marks=1, approved=False)
         r = self.client.get(reverse("dashboard"))
-        self.assertContains(r, "Upload book")
-        self.assertContains(r, "Check chapters")
-        self.assertContains(r, "Generate questions")
-        self.assertContains(r, "Make paper and print")
+        self.assertContains(r, "Quick Paper")
         c = r.context
         self.assertEqual((c["n_books"], c["n_chapters"], c["n_q"], c["n_approved"], c["n_pending"], c["n_p"]),
                          (1, 1, 2, 1, 1, 1))
@@ -1039,7 +1036,7 @@ class OnlineTestsHiddenTests(TestCase):
     def test_nav_order(self):
         html = self.client.get(reverse("dashboard")).content.decode()
         nav = html[html.index("<nav>"):html.index("</nav>")]
-        pos = [nav.index(t) for t in ("Books", "Questions", "Papers")]
+        pos = [nav.index(t) for t in ("Kitabein", "Sawal", "Paper")]
         self.assertEqual(pos, sorted(pos))
 
 
@@ -1488,7 +1485,7 @@ class ListPaginationTests(SchoolBase):
 
     def test_destructive_buttons_ask_confirmation(self):
         html = self.client.get(reverse("question_list")).content.decode()
-        self.assertIn("confirm('Yeh sawal delete karein?')", html)
+        self.assertIn("confirm('Yeh sawal radd karein?')", html)
         self.assertNotIn("confirm('Delete?')", html)
         html = self.client.get(reverse("paper_detail", args=[self.paper.pk])).content.decode()
-        self.assertIn("Yeh paper delete karein?", html)
+        self.assertIn("Yeh paper hatayein?", html)

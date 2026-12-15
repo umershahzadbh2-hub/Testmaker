@@ -880,6 +880,7 @@ def job_json(j, detail=False):
             "counts": p.get("counts", {}), "marks": p.get("marks", {}),
             "total_questions": p.get("total_questions", 0), "total_marks": p.get("total_marks", 0),
             "total_pages": p.get("total_pages", 0), "scope": p.get("scope", ""),
+            "make_paper": bool(p.get("make_paper")),
             "language": p.get("language", ""), "difficulty": p.get("difficulty", ""),
             "ranges": [{"title": r.get("title", ""), "start": r.get("start"), "end": r.get("end")}
                        for r in p.get("ranges", [])],

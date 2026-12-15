@@ -360,12 +360,14 @@ class ListAndDeleteTests(ScanBase):
         web = self.web("sana")
         pk = self.web_draft(web, title="Meri Scan Kitab")
         self.web_add(web, pk)
-        self.assertNotContains(web.get(reverse("book_list"), {"tab": "mine"}), "Meri Scan Kitab")
+        # adhoori book "adhoori scan books" card mein dikhti hai, lekin kitabon ki list (items) mein nahi
+        listed = lambda: [b.title for b in web.get(reverse("book_list"), {"tab": "mine"}).context["items"]]
+        self.assertNotIn("Meri Scan Kitab", listed())
         titles = [b["title"] for b in self.get("api_teacher_books", self.t).json()["books"]]
         self.assertNotIn("Meri Scan Kitab", titles)
         self.assertEqual(self.get("api_teacher_book", self.omar_t, [pk]).status_code, 404)
         web.post(reverse("scan_finish", args=[pk]))
-        self.assertContains(web.get(reverse("book_list"), {"tab": "mine"}), "Meri Scan Kitab")
+        self.assertIn("Meri Scan Kitab", listed())
         titles = [b["title"] for b in self.get("api_teacher_books", self.t).json()["books"]]
         self.assertIn("Meri Scan Kitab", titles)
         self.assertEqual(self.get("api_teacher_scan_books", self.t).json()["drafts"], [])

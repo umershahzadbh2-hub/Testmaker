@@ -11,7 +11,7 @@ class OwnerApiTests(TestCase):
         admin = get_user_model().objects.create_user("boss", password="x-Str0ng-pass", is_staff=True)
         auth = {"HTTP_AUTHORIZATION": f"Bearer {make_token(admin)}"}
         school = School.objects.create(name="A")
-        plan = Plan.objects.create(code="pro", name="Pro", price=500, period_days=10)
+        plan = Plan.objects.create(code="gold", name="Gold", price=500, period_days=10)
         billing.assign_plan(school, plan)
         for url in ("stats/", "schools/", "plans/", "ai/", "money/", "export/", "books/", "health/", f"schools/{school.pk}/users/"):
             self.assertEqual(self.client.get(f"/api/owner/{url}", **auth).status_code, 200, url)

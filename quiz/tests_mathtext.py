@@ -7,6 +7,7 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from . import layout, mathtext as mt
+from .models import Subject
 
 
 class NotationTests(SimpleTestCase):
@@ -123,6 +124,7 @@ class PreviewViewTests(TestCase):
 
     def test_question_form_has_toolbar(self):
         self.client.login(username="mt", password="x")
+        Subject.objects.create(owner=User.objects.get(username="mt"), name="Math")   # subject ke baghair form nahi khulta
         self.assertContains(self.client.get(reverse("question_add")), 'id="mbar"')
 
 
