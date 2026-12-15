@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'books.dart';
+import 'health.dart';
+import 'money.dart';
 import 'theme.dart';
 
 late SharedPreferences prefs;
@@ -23,15 +26,17 @@ void logout() {
   nav.currentState?.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Login()), (_) => false);
 }
 
-Future<Map<String, dynamic>> api(String path, [Map<String, dynamic>? body]) async {
+Future<Map<String, dynamic>> api(String path, [Map<String, dynamic>? body, String? method, int seconds = 25]) async {
   final token = prefs.getString('token');
   final url = Uri.parse('${prefs.getString('server')}/api/$path');
   final headers = {'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'};
   final http.Response r;
   final Map<String, dynamic> data;
   try {
-    r = await (body == null ? http.get(url, headers: headers) : http.post(url, headers: headers, body: jsonEncode(body)))
-        .timeout(const Duration(seconds: 25));
+    final req = http.Request(method ?? (body == null ? 'GET' : 'POST'), url)..headers.addAll(headers);
+    if (body != null) req.body = jsonEncode(body);
+    r = await http.Response.fromStream(await req.send().timeout(Duration(seconds: seconds)))
+        .timeout(Duration(seconds: seconds));
     data = jsonDecode(utf8.decode(r.bodyBytes));
   } catch (_) {
     throw 'Could not reach the server.';
@@ -53,14 +58,13 @@ Future<List<String>?> ask(BuildContext c, String title, List<String> labels, [Li
   return showDialog<List<String>>(
       context: c,
       builder: (c) => AlertDialog(
+            scrollable: true,
             title: Text(title),
-            content: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
                 for (var i = 0; i < labels.length; i++)
                   Padding(padding: const EdgeInsets.only(top: 8),
                       child: TextField(controller: ctl[i], decoration: InputDecoration(labelText: labels[i]))),
               ]),
-            ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
               TextButton(onPressed: () => Navigator.pop(c, [for (final t in ctl) t.text.trim()]), child: const Text('OK')),
@@ -121,6 +125,7 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   int tab = 0, page = 1;
   String q = '';
+  bool onlyInactive = false;
   Map<String, dynamic>? data;
   String? error;
 
@@ -134,7 +139,12 @@ class _HomeState extends State<Home> {
     final asked = tab;
     setState(() => error = null);
     try {
-      final d = await api(['owner/stats/', 'owner/schools/?page=$page&q=${Uri.encodeQueryComponent(q)}', 'owner/plans/', 'owner/ai/'][asked]);
+      final d = await api(['owner/stats/', onlyInactive ? 'owner/inactive/' : 'owner/schools/?page=$page&q=${Uri.encodeQueryComponent(q)}', 'owner/plans/', 'owner/ai/'][asked]);
+      final limit = prefs.getInt('ai_limit') ?? 0;
+      if (asked == 0 && limit > 0) {
+        final ai = await api('owner/ai/');
+        d['over'] = [for (final s in ai['schools']) if (double.parse('${s['cost_pkr']}') > limit) s];
+      }
       if (mounted && asked == tab) setState(() => data = d);
     } catch (e) {
       if (mounted) setState(() => error = '$e');
@@ -178,13 +188,19 @@ class _HomeState extends State<Home> {
                 ListTile(title: Text(s['name']), subtitle: Text(
                     '${s['phone']} ${s['address']}\nTeachers/users: ${s['teachers']}  Books: ${s['books']}\n'
                     'Questions this month: ${s['questions_month']}  Key: ${s['has_key'] ? s['key_hint'] : 'global'}')),
-                for (final x in ['Users', 'Assign plan', 'Send message', 'Set Gemini key',
+                for (final x in [s['blocked'] ? 'Unblock school' : 'Block school', 'Users', 'Assign plan', 'Send message', 'Set Gemini key',
                     if (s['has_key']) ...['Test Gemini key', 'Remove Gemini key']])
                   ListTile(title: Text(x), onTap: () => Navigator.pop(c, x)),
               ]),
             ));
     if (!mounted || a == null) return;
     if (a == 'Assign plan') return givePlan(s);
+    if (a == 'Block school' || a == 'Unblock school') {
+      if (await ask(context, '$a: ${s['name']}?', []) != null) {
+        await send('owner/schools/${s['id']}/block/', {'block': !s['blocked']});
+      }
+      return;
+    }
     if (a == 'Send message') return notify(s['id']);
     if (a == 'Users') {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => Users(s)));
@@ -208,6 +224,17 @@ class _HomeState extends State<Home> {
   Future<void> notify([int? school]) async {
     final v = await ask(context, school == null ? 'Message all schools' : 'Message this school', ['Title', 'Message']);
     if (v != null) send('owner/notify/', {'school': school, 'title': v[0], 'body': v[1]});
+  }
+
+  Future<void> setLimit() async {
+    final v = await ask(context, 'AI cost alert', ['Monthly limit per school in Rs (0 = off)'],
+        ['${prefs.getInt('ai_limit') ?? 0}']);
+    if (v == null) return;
+    final n = int.tryParse(v[0]);
+    if (n == null || n < 0) return say('Enter a valid number.');
+    await prefs.setInt('ai_limit', n);
+    setState(() => data = null);
+    load();
   }
 
   Future<void> add() async {
@@ -245,6 +272,18 @@ class _HomeState extends State<Home> {
   List<Widget> rows(Map<String, dynamic> d) {
     if (tab == 0) {
       return [
+        for (final s in d['over'] ?? [])
+          Card(color: Colors.red.shade50, child: ListTile(
+              leading: const Icon(Icons.warning, color: Colors.red),
+              title: Text(s['school']),
+              subtitle: Text('AI cost this month Rs ${s['cost_pkr']} is over your limit'))),
+        card('AI cost alert', 'Limit: Rs ${prefs.getInt('ai_limit') ?? 0} per school (0 = off)', setLimit),
+        card('Server health', 'Storage, failed requests, keys',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Health()))),
+        card('Payments & subscriptions', 'Expiring, history, chart, export, referrals',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Money()))),
+        card('Global books', 'Upload books for all schools',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Books()))),
         card('Rs ${d['revenue_month']}', 'Revenue this month'),
         card('Rs ${d['revenue_total']}', 'Total revenue'),
         card('${d['schools']} schools', '${d['users']} users, ${d['with_key']} with their own Gemini key'),
@@ -253,11 +292,15 @@ class _HomeState extends State<Home> {
     }
     if (tab == 1) {
       return [
+        SwitchListTile(
+            title: const Text('Inactive only (30 days)'),
+            value: onlyInactive,
+            onChanged: (v) { setState(() { onlyInactive = v; data = null; page = 1; q = ''; }); load(); }),
         for (final s in d['items'])
-          card(s['name'], '${s['plan']} ${s['expires']}${s['has_key'] ? '  • own key' : ''}', () => schoolMenu(s)),
+          card(s['name'], '${s['blocked'] ? 'BLOCKED  •  ' : ''}${s['plan']} ${s['expires']}${s['has_key'] ? '  • own key' : ''}', () => schoolMenu(s)),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           TextButton(onPressed: page > 1 ? () { page--; load(); } : null, child: const Text('Previous')),
-          TextButton(onPressed: d['more'] ? () { page++; load(); } : null, child: const Text('Next')),
+          TextButton(onPressed: d['more'] == true ? () { page++; load(); } : null, child: const Text('Next')),
         ]),
       ];
     }
@@ -284,7 +327,7 @@ class _HomeState extends State<Home> {
         ]),
         floatingActionButton: tab == 1 || tab == 2 ? FloatingActionButton(onPressed: add, child: const Icon(Icons.add)) : null,
         body: Column(children: [
-          if (tab == 1)
+          if (tab == 1 && !onlyInactive)
             Padding(padding: const EdgeInsets.all(8), child: TextField(
                 decoration: const InputDecoration(hintText: 'Search schools', prefixIcon: Icon(Icons.search)),
                 onSubmitted: (t) { q = t.trim(); page = 1; load(); })),

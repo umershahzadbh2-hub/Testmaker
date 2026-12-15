@@ -296,6 +296,8 @@ class School(models.Model):
     # Referral (Step 20): is school ka apna code. Pehli baar zaroorat par khud ban jata hai (quiz/referral.py).
     referral_code = models.CharField(max_length=12, unique=True, null=True, blank=True, editable=False)
     created = models.DateTimeField(auto_now_add=True)
+    # Admin app se poora school block: None = chalu; list = is block se band hue users
+    blocked_users = models.JSONField(null=True, blank=True, editable=False)
 
     def __str__(self):
         return self.name
