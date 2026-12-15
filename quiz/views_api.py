@@ -662,7 +662,7 @@ def scan_books(request):
     if request.method == "POST":
         _throttle(request, "scan_book", request.user.pk)
         return _scan_call(scans.create_from_data, request.user, _data(request))
-    return _scan_call(scans.drafts_payload, request.user)
+    return _scan_call(lambda user: (scans.drafts_payload(user), 200), request.user)
 
 
 @teacher_api("GET", "POST")
@@ -671,7 +671,8 @@ def scan_pages(request, pk):
     if request.method == "POST":
         _throttle(request, "scan_page", request.user.pk)
         return _scan_call(scans.upload_page, request.user, pk, request.FILES, request.POST, _scan_url(pk))
-    return _scan_call(scans.pages_payload, request.user, pk, _scan_url(pk))
+    return _scan_call(lambda user, pk_, url: (scans.pages_payload(user, pk_, url), 200),
+                      request.user, pk, _scan_url(pk))
 
 
 @teacher_api("POST", "DELETE")

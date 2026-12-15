@@ -11,7 +11,7 @@ from PIL import Image
 
 from . import billing
 from .forms import QuickPaperForm
-from .models import Book, BookPage, Chapter, Subject
+from .models import Book, BookPage, Chapter, Plan, Subject
 from .tests_api_auth import auth
 from .tests_book_access import AccessBase
 
@@ -35,6 +35,7 @@ def image_file(width=800, height=1000, fmt="JPEG", name=None, exif_orientation=N
 class ScanBase(AccessBase):
     def setUp(self):
         super().setUp()
+        Plan.objects.filter(code="free").update(max_books=0)    # Free plan ki 5 books ki had in tests mein na lage
         self.make_teacher("ali", "omar")                # School A ka doosra teacher
         self.omar = type(self.sana).objects.get(username="omar")
         self.omar_t = self.login("omar").json()["token"]
