@@ -19,3 +19,10 @@ Django admin -> **Schools** -> school kholein -> **Gemini API key (is school ki)
 - Billing: school ki apni key par Google ka bill seedha us school ke account se aata hai.
 
 Tests: `python manage.py test quiz.tests_school_key`
+
+## Ek school ki kai keys
+- TM Admin app: school par tap -> **Add Gemini key** (har key ke liye dobara). Django admin mein ek line mein ek key.
+- Zyada se zyada 10 keys. Pehli key ki limit/quota khatam ho ya wo qabool na ho to agli khud chalti hai.
+- School ki sari keys nakam hon to global key **istemal nahi** hoti.
+- Google ki limit project ke hisaab se hoti hai: ek hi project ki do keys ki limit saanjhi hoti hai.
+- "Test" sirf yeh dekhta hai ke key qabool hai, quota nahi.

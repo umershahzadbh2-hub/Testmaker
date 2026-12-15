@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'chapters.dart';
 import 'main.dart';
+import 'theme.dart';
+import 'widgets.dart';
 
 class Books extends StatefulWidget {
   const Books({super.key});
@@ -15,6 +17,8 @@ class _BooksState extends State<Books> {
   List? items;
   bool busy = false;
 
+  String? error;
+
   @override
   void initState() {
     super.initState();
@@ -22,10 +26,12 @@ class _BooksState extends State<Books> {
   }
 
   Future<void> load() async {
+    if (error != null) setState(() => error = null);
     try {
       final d = await api('owner/books/');
       if (mounted) setState(() => items = d['items']);
     } catch (e) {
+      if (mounted && items == null) setState(() => error = '$e');
       say(e);
     }
   }
@@ -54,7 +60,7 @@ class _BooksState extends State<Books> {
   }
 
   Future<void> act(Map b, String a) async {
-    if (a == 'delete' && await ask(context, 'Delete ${b['title']}?', []) == null) return;
+    if (a == 'delete' && !await confirm(context, 'Delete book?', message: b['title'], action: 'Delete', danger: true)) return;
     try {
       await api('owner/books/${b['id']}/', {'action': a});
       say('Done.');
@@ -67,29 +73,41 @@ class _BooksState extends State<Books> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Global books')),
-        floatingActionButton: FloatingActionButton(
+        floatingActionButton: FloatingActionButton.extended(
             onPressed: busy ? null : upload,
-            child: busy ? const CircularProgressIndicator() : const Icon(Icons.upload_file)),
+            icon: busy
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Icon(Icons.upload_file),
+            label: Text(busy ? 'Uploading...' : 'Upload PDF')),
         body: items == null
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(padding: const EdgeInsets.fromLTRB(8, 8, 8, 90), children: [
-                for (final b in items!)
-                  Card(child: ListTile(
-                    title: Text(b['title']),
-                    onTap: () async {
-                      await Navigator.push(context, MaterialPageRoute(builder: (_) => Chapters(b)));
-                      load();
-                    },
-                    subtitle: Text('Class ${b['class_name']}  •  ${b['subject']}  •  ${b['pages']} pages, '
-                        '${b['chapters']} chapters  •  ${b['published'] ? 'Published' : 'Draft'}'),
-                    trailing: PopupMenuButton<String>(
-                        onSelected: (a) => act(b, a),
-                        itemBuilder: (_) => [
-                              PopupMenuItem(value: b['published'] ? 'draft' : 'publish',
-                                  child: Text(b['published'] ? 'Unpublish' : 'Publish')),
-                              const PopupMenuItem(value: 'delete', child: Text('Delete')),
-                            ]),
-                  )),
-              ]),
+            ? (error != null
+                ? Message(error!, icon: Icons.cloud_off_outlined, onRetry: load)
+                : const Center(child: CircularProgressIndicator()))
+            : items!.isEmpty
+                ? const Message('No books yet. Upload a PDF to start.', icon: Icons.menu_book_outlined)
+                : ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 90), children: [
+                    for (final b in items!)
+                      Tile(
+                        icon: Icons.menu_book_outlined,
+                        title: b['title'],
+                        subtitle: 'Class ${b['class_name']}  •  ${b['subject']}',
+                        badges: [
+                          Badge2(b['published'] ? 'Published' : 'Draft', color: b['published'] ? AppColors.ok : AppColors.orange),
+                          Badge2('${b['pages']} pages'),
+                          Badge2('${b['chapters']} chapters'),
+                        ],
+                        onTap: () async {
+                          await Navigator.push(context, MaterialPageRoute(builder: (_) => Chapters(b)));
+                          load();
+                        },
+                        trailing: PopupMenuButton<String>(
+                            onSelected: (a) => act(b, a),
+                            itemBuilder: (_) => [
+                                  PopupMenuItem(value: b['published'] ? 'draft' : 'publish',
+                                      child: Text(b['published'] ? 'Unpublish' : 'Publish')),
+                                  const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                                ]),
+                      ),
+                  ]),
       );
 }

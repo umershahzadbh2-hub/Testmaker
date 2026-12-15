@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Gehra neela + orange accent, rounded cards. Baqi app yahin ke rang aur naap istemal kare.
+/// Gehra neela + orange accent. Poori app yahin ke rang aur naap istemal karti hai.
 class AppColors {
   static const navy = Color(0xFF0D2B5E);
   static const navyLight = Color(0xFF1C4A94);
@@ -16,20 +16,23 @@ class AppColors {
 
 const double kRadius = 16;
 
+const kGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [AppColors.navy, AppColors.navyLight],
+);
+
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.navy,
-    brightness: Brightness.light,
-  ).copyWith(
+  final scheme = ColorScheme.fromSeed(seedColor: AppColors.navy).copyWith(
     primary: AppColors.navy,
     secondary: AppColors.orange,
     error: AppColors.danger,
     surface: AppColors.card,
+    onSurface: AppColors.text,
   );
-  final inputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
-    borderSide: const BorderSide(color: AppColors.line),
-  );
+  OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));
+  final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -38,33 +41,48 @@ ThemeData buildTheme() {
       backgroundColor: AppColors.navy,
       foregroundColor: Colors.white,
       elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
+      titleTextStyle: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+    ),
+    cardTheme: CardThemeData(
+      color: AppColors.card,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kRadius), side: const BorderSide(color: AppColors.line)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
-      border: inputBorder,
-      enabledBorder: inputBorder,
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.navyLight, width: 1.6),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: border(AppColors.line),
+      enabledBorder: border(AppColors.line),
+      focusedBorder: border(AppColors.navyLight, 1.6),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.orange,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(50),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        minimumSize: const Size(88, 46),
+        shape: rounded,
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
       ),
     ),
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: ZoomPageTransitionsBuilder(),
-    }),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.orange, foregroundColor: Colors.white),
+    dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+    bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.white, surfaceTintColor: Colors.transparent, showDragHandle: true),
+    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: rounded),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.navyLight),
     navigationBarTheme: const NavigationBarThemeData(
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
       indicatorColor: Color(0xFFFFE3C7),
     ),
   );

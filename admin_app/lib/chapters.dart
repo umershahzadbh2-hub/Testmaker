@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'main.dart';
+import 'theme.dart';
+import 'widgets.dart';
 
 class Chapters extends StatefulWidget {
   const Chapters(this.book, {super.key});
@@ -39,7 +41,7 @@ class _ChaptersState extends State<Chapters> {
   }
 
   Future<void> remove(Map c) async {
-    if (await ask(context, 'Delete ${c['title']}?', []) != null) {
+    if (await confirm(context, 'Delete chapter?', message: c['title'], action: 'Delete', danger: true)) {
       run(() => api('$base${c['id']}/', null, 'DELETE'));
     }
   }
@@ -56,8 +58,8 @@ class _ChaptersState extends State<Chapters> {
         say('No chapters found. Add them yourself.');
       } else {
         final preview = found.map((c) => '${c['title']} (${c['start_page']}-${c['end_page']})').join('\n');
-        final ok = await ask(context, 'Replace all chapters with these?\n\n$preview', []);
-        if (ok != null) await run(() => api('${base}replace/', {'chapters': found}));
+        final ok = await confirm(context, 'Replace all chapters?', message: preview, action: 'Replace');
+        if (ok) await run(() => api('${base}replace/', {'chapters': found}));
       }
     } catch (e) {
       say(e);
@@ -70,19 +72,24 @@ class _ChaptersState extends State<Chapters> {
         appBar: AppBar(title: Text('${widget.book['title']} (${widget.book['pages']} pages)'), actions: [
           IconButton(onPressed: busy ? null : detect, icon: const Icon(Icons.auto_awesome), tooltip: 'Auto-detect'),
         ]),
-        floatingActionButton: FloatingActionButton(onPressed: busy ? null : edit, child: const Icon(Icons.add)),
+        floatingActionButton: FloatingActionButton.extended(
+            onPressed: busy ? null : edit, icon: const Icon(Icons.add), label: const Text('Add chapter')),
         body: Column(children: [
           if (busy) const LinearProgressIndicator(),
           Expanded(
-              child: ListView(padding: const EdgeInsets.fromLTRB(8, 8, 8, 90), children: [
-            for (final c in items ?? [])
-              Card(child: ListTile(
-                title: Text(c['title']),
-                subtitle: Text('Pages ${c['start_page']} to ${c['end_page']}'),
-                onTap: () => edit(c),
-                trailing: IconButton(icon: const Icon(Icons.delete), onPressed: () => remove(c)),
-              )),
-          ])),
+              child: !busy && (items ?? []).isEmpty
+                  ? const Message('No chapters yet. Add one or use auto-detect.')
+                  : ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 90), children: [
+                      for (final c in items ?? [])
+                        Tile(
+                          icon: Icons.article_outlined,
+                          title: c['title'],
+                          subtitle: 'Pages ${c['start_page']} to ${c['end_page']}',
+                          onTap: () => edit(c),
+                          trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline, color: AppColors.danger), onPressed: () => remove(c)),
+                        ),
+                    ])),
         ]),
       );
 }

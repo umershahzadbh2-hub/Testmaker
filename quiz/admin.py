@@ -17,28 +17,48 @@ for m in (Subject, Question, Paper, Attempt, Answer, Book, Profile, Chapter, Gen
 class SchoolAdminForm(forms.ModelForm):
     """School ki maloomat + uski apni Gemini API key (encrypted save hoti hai, dobara screen par nahi aati)."""
     new_gemini_api_key = forms.CharField(
-        label="Gemini API key (is school ki)", required=False,
-        widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password", "size": 50}),
-        help_text="Nayi key likhein. Khali chhorein to maujooda key (ya global key) waisi hi rahegi.")
+        label="Nayi Gemini keys (is school ki)", required=False,
+        widget=forms.Textarea(attrs={"rows": 4, "cols": 60, "autocomplete": "off", "spellcheck": "false"}),
+        help_text="Ek line mein ek key. Yeh maujooda keys ke saath jur jati hain.")
+    remove_gemini_keys = forms.CharField(
+        label="In number wali keys hatao", required=False, help_text="Misaal: 2 ya 1,3 (number upar likhe hain).")
     clear_gemini_api_key = forms.BooleanField(
-        label="Is school ki apni key hata do (global key use hogi)", required=False)
+        label="Is school ki sari keys hata do", required=False)
 
     class Meta:
         model = School
         fields = ["name", "address", "phone", "logo", "default_template"]
 
     def clean_new_gemini_api_key(self):
-        key = (self.cleaned_data.get("new_gemini_api_key") or "").strip()
-        if key and (len(key) < 20 or any(c.isspace() for c in key)):
-            raise forms.ValidationError("Yeh Gemini API key nahi lagti (bohat chhoti hai ya space hai). Dobara copy karein.")
-        return key
+        keys = (self.cleaned_data.get("new_gemini_api_key") or "").split()
+        if any(len(k) < 20 or len(k) > 200 for k in keys):
+            raise forms.ValidationError("Koi Gemini API key theek nahi lagti (bohat chhoti ya lambi). Dobara copy karein.")
+        return keys
+
+    def clean_remove_gemini_keys(self):
+        parts = (self.cleaned_data.get("remove_gemini_keys") or "").replace(",", " ").split()
+        if not all(p.isdigit() and int(p) >= 1 for p in parts):
+            raise forms.ValidationError("Sirf key ke number likhein, jaise 1,3.")
+        return {int(p) for p in parts}
+
+    def clean(self):
+        data = super().clean()
+        old = [] if data.get("clear_gemini_api_key") else self.instance.gemini_api_keys
+        remove = data.get("remove_gemini_keys") or set()
+        if remove and max(remove) > len(old):
+            self.add_error("remove_gemini_keys", "Is number ki koi key nahi.")
+        kept = [k for n, k in enumerate(old, 1) if n not in remove]
+        keys = list(dict.fromkeys(kept + (data.get("new_gemini_api_key") or [])))
+        if len(keys) > School.MAX_GEMINI_KEYS:
+            self.add_error("new_gemini_api_key", f"Zyada se zyada {School.MAX_GEMINI_KEYS} keys.")
+        data["gemini_keys_result"] = keys
+        return data
 
     def save(self, commit=True):
         school = super().save(commit=False)
-        if self.cleaned_data.get("clear_gemini_api_key"):
-            school.gemini_api_key = ""
-        elif self.cleaned_data.get("new_gemini_api_key"):
-            school.gemini_api_key = self.cleaned_data["new_gemini_api_key"]
+        d = self.cleaned_data
+        if d.get("clear_gemini_api_key") or d.get("remove_gemini_keys") or d.get("new_gemini_api_key"):
+            school.gemini_api_keys = d["gemini_keys_result"]
         if commit:
             school.save()
             self._save_m2m()
@@ -52,7 +72,8 @@ class SchoolAdmin(admin.ModelAdmin):
     search_fields = ("name", "referral_code")
     readonly_fields = ("gemini_key_status", "referral_code")
     fields = ("name", "address", "phone", "logo", "default_template", "referral_code",
-              "gemini_key_status", "new_gemini_api_key", "clear_gemini_api_key")
+              "gemini_key_status", "new_gemini_api_key", "remove_gemini_keys",
+              "clear_gemini_api_key")
     actions = ["test_gemini_keys"]
 
     @admin.display(boolean=True, description="Apni Gemini key")
@@ -63,28 +84,30 @@ class SchoolAdmin(admin.ModelAdmin):
     def gemini_key_status(self, obj):
         if not obj or not obj.pk or not obj.has_own_gemini_key:
             return "Apni key nahi: global GEMINI_API_KEY use hoti hai."
-        key = obj.gemini_api_key
-        if not key:
+        keys = obj.gemini_api_keys
+        if not keys:
             return "Key saved hai magar parhi nahi ja sakti (FIELD_ENCRYPTION_KEY/SECRET_KEY badli?). Nayi key likhein."
-        return f"Apni key lagi hui hai: {secrets_box.mask(key)}"
+        return ", ".join(f"{n}) {secrets_box.mask(k)}" for n, k in enumerate(keys, 1))
 
-    @admin.action(description="Chuni hui schools ki Gemini key test karo")
+    @admin.action(description="Chuni hui schools ki Gemini keys test karo")
     def test_gemini_keys(self, request, queryset):
         for school in queryset:
-            key = school.gemini_api_key
-            if not key:
+            keys = school.gemini_api_keys
+            if not keys:
                 self.message_user(request, f"{school.name}: apni key nahi (global key use hogi).", messages.WARNING)
                 continue
-            req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
-                                         headers={"x-goog-api-key": key})
-            try:
-                with urllib.request.urlopen(req, timeout=20) as r:
-                    json.loads(r.read())
-                self.message_user(request, f"{school.name}: key theek hai.", messages.SUCCESS)
-            except urllib.error.HTTPError as e:
-                self.message_user(request, f"{school.name}: key qabool nahi hui (error {e.code}).", messages.ERROR)
-            except Exception as e:
-                self.message_user(request, f"{school.name}: test nahi ho saka ({type(e).__name__}).", messages.ERROR)
+            for n, key in enumerate(keys, 1):
+                label = f"{school.name}, key {n}"
+                req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+                                             headers={"x-goog-api-key": key})
+                try:
+                    with urllib.request.urlopen(req, timeout=20) as r:
+                        json.loads(r.read())
+                    self.message_user(request, f"{label}: theek hai.", messages.SUCCESS)
+                except urllib.error.HTTPError as e:
+                    self.message_user(request, f"{label}: qabool nahi hui (error {e.code}).", messages.ERROR)
+                except Exception as e:
+                    self.message_user(request, f"{label}: test nahi ho saka ({type(e).__name__}).", messages.ERROR)
 
 
 @admin.register(Plan)

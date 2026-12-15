@@ -1,5 +1,5 @@
 """Book (PDF ya scan) se AI ke zariye questions banana: exact tadad, chapter-wise taqseem, background job."""
-import base64, difflib, io, json, logging, re, socket, threading, time, urllib.request, urllib.error
+import base64, difflib, hashlib, io, json, logging, re, socket, threading, time, urllib.request, urllib.error
 from datetime import timedelta
 
 from django.conf import settings
@@ -211,23 +211,57 @@ def _http_kind(status, detail):
     return "server" if status >= 500 else "request"
 
 
-def _gemini_key():
-    """(key, school_ki_apni_hai). Maujooda AI context ke school ki key pehle; na ho to global GEMINI_API_KEY."""
+def _gemini_keys():
+    """(keys, school_ki_apni_hain). Maujooda AI context ke school ki keys pehle; na hon to global GEMINI_API_KEY."""
     sid = aiusage.current().get("school_id")
     if sid:
         try:
             from .models import School
-            key = School.objects.get(pk=sid).gemini_api_key
-            if key:
-                return key, True
+            keys = School.objects.get(pk=sid).gemini_api_keys
+            if keys:
+                return keys, True
         except Exception as e:          # school ki key parhne mein masla ho to global key par chalo
             log.warning("School Gemini key parhne mein masla: %s", type(e).__name__)
-    return settings.GEMINI_API_KEY, False
+    return [settings.GEMINI_API_KEY], False
+
+
+# Jin ghaltiyon par agli key try karni hai, aur nakam key ko kitne second peeche rakhna hai
+_KEY_COOLDOWN = {"rate": 60, "quota": 3600, "bad_key": 600}
+_resting = {}       # key ka hash -> kis waqt tak aakhir mein rakhein (sirf is process ki yaad)
+
+
+def _key_id(key):
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def _call_gemini_keys(block, ask, system, keys, own_key):
+    """School ki keys bari bari try karo. Quota/limit/kharab key par agli; baqi ghalti par foran ruk jao."""
+    now = time.monotonic()
+    # haal mein nakam hui keys aakhir mein (chhorte nahi: sab nakam hon to bhi try hoti hain)
+    ordered = sorted(keys, key=lambda k: max(_resting.get(_key_id(k), 0), now))
+    errors_seen = []
+    for n, key in enumerate(ordered, 1):
+        try:
+            text = _call_gemini(block, ask, system, key=key, own_key=own_key)
+        except AIError as e:
+            kind = getattr(e, "kind", "")
+            if kind not in _KEY_COOLDOWN:
+                raise
+            _resting[_key_id(key)] = time.monotonic() + _KEY_COOLDOWN[kind]
+            errors_seen.append(e)
+            if n < len(ordered):
+                log.warning("Gemini key %s/%s nakam (%s), agli key try ho rahi hai", n, len(ordered), kind)
+        else:
+            _resting.pop(_key_id(key), None)
+            return text
+    # koi key abhi retry ke qabil ho to wahi ghalti do, taake job dobara koshish kare
+    raise next((e for e in errors_seen if e.retryable), errors_seen[-1])
 
 
 def _call_gemini(block, ask, system=None, key=None, own_key=False):
     if key is None:
-        key, own_key = _gemini_key()
+        keys, own_key = _gemini_keys()
+        key = keys[0]
     if not key:
         raise AIError("Gemini key set nahi hai. School ki key admin mein likhein ya .env mein GEMINI_API_KEY likhein.")
     kind, data = block
@@ -272,9 +306,9 @@ def _call_gemini(block, ask, system=None, key=None, own_key=False):
 def _call_ai(block, ask, system=None):
     """Provider switch. Har ghalti AIError ban kar aati hai (retryable ya nahi)."""
     try:
-        key, own_key = _gemini_key()
+        keys, own_key = _gemini_keys()
         if settings.AI_PROVIDER == "gemini" or own_key:      # school ki apni Gemini key ho to Gemini hi chalega
-            return _call_gemini(block, ask, system, key=key, own_key=own_key)
+            return _call_gemini_keys(block, ask, system, keys, own_key)
         return _call_anthropic(block, ask, system)
     except AIError:
         raise

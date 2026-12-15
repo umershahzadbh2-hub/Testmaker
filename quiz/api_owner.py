@@ -59,13 +59,13 @@ def _sum(qs):
 
 def _school(s):
     sub = billing.current_subscription(s)
-    key = s.gemini_api_key
+    hints = [f"{k[:4]}…{k[-4:]}" if len(k) > 8 else "••••" for k in s.gemini_api_keys]
     return {"id": s.pk, "name": s.name, "phone": s.phone, "address": s.address,
             "plan": (sub.plan if sub else billing.default_plan()).name,
             "expires": sub.expires.date().isoformat() if sub and sub.expires else "",
             "teachers": Profile.objects.filter(school=s).count(), "books": billing.books_count(s),
             "questions_month": billing.questions_used(s), "has_key": s.has_own_gemini_key, "blocked": s.blocked_users is not None,
-            "key_hint": f"{key[:4]}…{key[-4:]}" if len(key) > 8 else ""}
+            "key_hints": hints, "key_hint": ", ".join(hints)}
 
 
 @owner("GET")
@@ -99,11 +99,46 @@ def set_plan(request, pk):
     return _ok(school=_school(school))
 
 
+def _clean_key(value):
+    key = str(value or "").strip()
+    if key and (len(key) < 20 or len(key) > 200 or any(c.isspace() for c in key)):
+        raise ApiError("That Gemini key does not look right.", 400)
+    return key
+
+
+@owner("POST")
+def add_key(request, pk):
+    key = _clean_key(_data(request).get("key"))
+    if not key:
+        raise ApiError("Enter a Gemini key.", 400)
+    school = _get(School, pk)
+    keys = school.gemini_api_keys
+    if key in keys:
+        raise ApiError("This key is already added.", 400)
+    if len(keys) >= School.MAX_GEMINI_KEYS:
+        raise ApiError(f"A school can have at most {School.MAX_GEMINI_KEYS} keys.", 400)
+    school.gemini_api_keys = keys + [key]
+    school.save(update_fields=["gemini_key_enc"])
+    return _ok(school=_school(school))
+
+
+@owner("POST")
+def remove_key(request, pk):
+    index = _int(_data(request).get("index"), "Key number")
+    school = _get(School, pk)
+    keys = school.gemini_api_keys
+    if not 0 <= index < len(keys):
+        raise ApiError("That key was not found.", 404)
+    del keys[index]
+    school.gemini_api_keys = keys
+    school.save(update_fields=["gemini_key_enc"])
+    return _ok(school=_school(school))
+
+
 @owner("POST")
 def set_key(request, pk):
-    key = str(_data(request).get("key", "")).strip()
-    if key and (len(key) < 20 or len(key) > 200 or " " in key):
-        raise ApiError("That Gemini key does not look right.", 400)
+    """Sari keys ki jagah yeh ek key; khali = sab hata do."""
+    key = _clean_key(_data(request).get("key", ""))
     school = _get(School, pk)
     school.gemini_api_key = key          # khali = key hata do
     school.save(update_fields=["gemini_key_enc"])
@@ -212,18 +247,22 @@ def reset_password(request, pk):
 
 @owner("POST")
 def test_key(request, pk):
-    key = _get(School, pk).gemini_api_key
-    if not key:
+    keys = _get(School, pk).gemini_api_keys
+    if not keys:
         raise ApiError("This school has no readable key of its own.", 400)
-    req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
-                                 headers={"x-goog-api-key": key})
-    try:
-        with urllib.request.urlopen(req, timeout=20):
-            pass
-    except urllib.error.HTTPError as e:
-        raise ApiError(f"Key rejected (error {e.code}).", 400)
-    except OSError:
-        raise ApiError("Could not test the key. Please try again.", 502)
+    failed = []
+    for n, key in enumerate(keys, 1):
+        req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+                                     headers={"x-goog-api-key": key})
+        try:
+            with urllib.request.urlopen(req, timeout=20):
+                pass
+        except urllib.error.HTTPError as e:
+            failed.append(f"Key {n} rejected (error {e.code}).")
+        except OSError:
+            raise ApiError("Could not test the keys. Please try again.", 502)
+    if failed:
+        raise ApiError(" ".join(failed), 400)
     return _ok()
 
 

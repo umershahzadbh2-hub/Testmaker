@@ -110,3 +110,54 @@ class SchoolKeyTests(web_tests.SchoolBase):
         self.school.gemini_api_key = "custom-format-key-1234567890"
         self.assertIn("***", redact("error with custom-format-key-1234567890 here"))
         self.assertNotIn("custom-format-key-1234567890", redact("error with custom-format-key-1234567890 here"))
+
+    def run_with(self, status_by_key):
+        """Har key ko diya hua HTTP status; (istemal hui keys, ghalti) wapas."""
+        import io
+        import urllib.error
+        used = []
+
+        def fake_urlopen(req, timeout=None):
+            key = req.get_header("X-goog-api-key")
+            used.append(key)
+            if key in status_by_key:
+                raise urllib.error.HTTPError("u", status_by_key[key], "x", {}, io.BytesIO(b"limit"))
+            return FakeHTTP(gemini_reply())
+        services._resting.clear()
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            with aiusage.context(school_id=self.school.pk):
+                try:
+                    services._call_ai(("text", "abc"), "ask")
+                except services.AIError as e:
+                    return used, e
+        return used, None
+
+    def two_keys(self):
+        self.school.gemini_api_keys = [KEY_A, KEY_B]
+        self.school.save()
+
+    def test_limit_on_first_key_uses_second(self):
+        self.two_keys()
+        for status in (429, 403):
+            used, err = self.run_with({KEY_A: status})
+            self.assertEqual(used, [KEY_A, KEY_B])
+            self.assertIsNone(err)
+
+    def test_all_keys_fail_does_not_use_global(self):
+        self.two_keys()
+        used, err = self.run_with({KEY_A: 429, KEY_B: 429})
+        self.assertEqual(used, [KEY_A, KEY_B])
+        self.assertTrue(err.retryable)
+
+    def test_server_error_does_not_switch_key(self):
+        self.two_keys()
+        used, err = self.run_with({KEY_A: 500})
+        self.assertEqual(used, [KEY_A])
+        self.assertEqual(err.kind, "server")
+
+    def test_keys_stored_encrypted_without_duplicates(self):
+        self.school.gemini_api_keys = [KEY_A, KEY_B, KEY_A, " "]
+        self.school.save()
+        school = School.objects.get(pk=self.school.pk)
+        self.assertEqual(school.gemini_api_keys, [KEY_A, KEY_B])
+        self.assertNotIn(KEY_B, school.gemini_key_enc)

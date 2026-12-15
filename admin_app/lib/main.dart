@@ -6,6 +6,7 @@ import 'books.dart';
 import 'health.dart';
 import 'money.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 late SharedPreferences prefs;
 final nav = GlobalKey<NavigatorState>();
@@ -15,7 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   prefs = await SharedPreferences.getInstance();
   runApp(MaterialApp(
-      title: 'Test Maker Admin', theme: buildTheme(), navigatorKey: nav, scaffoldMessengerKey: msg,
+      title: 'Test Maker Admin', debugShowCheckedModeBanner: false, theme: buildTheme(), navigatorKey: nav, scaffoldMessengerKey: msg,
       home: prefs.getString('token') == null ? const Login() : const Home()));
 }
 
@@ -55,21 +56,50 @@ Future<Map<String, dynamic>> api(String path, [Map<String, dynamic>? body, Strin
 /// Chhota form dialog: OK par likhi hui values, Cancel par null.
 Future<List<String>?> ask(BuildContext c, String title, List<String> labels, [List<String>? values]) {
   final ctl = [for (var i = 0; i < labels.length; i++) TextEditingController(text: values?[i])];
+  final number = RegExp(r'page|days|price|amount|max |month|limit', caseSensitive: false);
   return showDialog<List<String>>(
       context: c,
       builder: (c) => AlertDialog(
             scrollable: true,
             title: Text(title),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
-                for (var i = 0; i < labels.length; i++)
-                  Padding(padding: const EdgeInsets.only(top: 8),
-                      child: TextField(controller: ctl[i], decoration: InputDecoration(labelText: labels[i]))),
-              ]),
+              for (var i = 0; i < labels.length; i++)
+                Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: TextField(
+                        controller: ctl[i],
+                        autocorrect: !labels[i].contains('key'),
+                        keyboardType: labels[i] == 'Message'
+                            ? TextInputType.multiline
+                            : number.hasMatch(labels[i]) ? TextInputType.number : TextInputType.text,
+                        maxLines: labels[i] == 'Message' ? 4 : 1,
+                        decoration: InputDecoration(labelText: labels[i]))),
+            ]),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-              TextButton(onPressed: () => Navigator.pop(c, [for (final t in ctl) t.text.trim()]), child: const Text('OK')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(c, [for (final t in ctl) t.text.trim()]), child: const Text('Save')),
             ],
           ));
+}
+
+/// Haan / Nahi wala dialog.
+Future<bool> confirm(BuildContext c, String title, {String? message, String action = 'Confirm', bool danger = false}) async {
+  final ok = await showDialog<bool>(
+      context: c,
+      builder: (c) => AlertDialog(
+            scrollable: true,
+            title: Text(title),
+            content: message == null ? null : Text(message),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+              FilledButton(
+                  style: danger ? FilledButton.styleFrom(backgroundColor: AppColors.danger) : null,
+                  onPressed: () => Navigator.pop(c, true),
+                  child: Text(action)),
+            ],
+          ));
+  return ok == true;
 }
 
 class Login extends StatefulWidget {
@@ -81,9 +111,10 @@ class Login extends StatefulWidget {
 class _LoginState extends State<Login> {
   final server = TextEditingController(text: prefs.getString('server') ?? 'https://');
   final user = TextEditingController(), pass = TextEditingController();
-  bool busy = false;
+  bool busy = false, hide = true;
 
   Future<void> submit() async {
+    if (busy) return;
     setState(() => busy = true);
     try {
       final base = server.text.trim().replaceAll(RegExp(r'/+$'), '');
@@ -103,16 +134,71 @@ class _LoginState extends State<Login> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Test Maker Admin')),
-        body: ListView(padding: const EdgeInsets.all(20), children: [
-          TextField(controller: server, decoration: const InputDecoration(labelText: 'Server address')),
-          const SizedBox(height: 12),
-          TextField(controller: user, decoration: const InputDecoration(labelText: 'Username')),
-          const SizedBox(height: 12),
-          TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
-          const SizedBox(height: 20),
-          FilledButton(onPressed: busy ? null : submit, child: Text(busy ? 'Please wait...' : 'Login')),
-        ]),
+        body: Container(
+          decoration: const BoxDecoration(gradient: kGradient),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(children: [
+                  Container(
+                    width: 84,
+                    height: 84,
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+                    child: const Icon(Icons.school_rounded, size: 46, color: AppColors.navy),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Test Maker', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
+                  const Text('Admin panel', style: TextStyle(color: Colors.white70, fontSize: 15)),
+                  const SizedBox(height: 28),
+                  Container(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+                    child: AutofillGroup(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        const Text('Sign in', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 16),
+                        TextField(
+                            controller: server,
+                            keyboardType: TextInputType.url,
+                            autocorrect: false,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                                labelText: 'Server address', prefixIcon: Icon(Icons.dns_outlined))),
+                        const SizedBox(height: 12),
+                        TextField(
+                            controller: user,
+                            autocorrect: false,
+                            autofillHints: const [AutofillHints.username],
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(labelText: 'Username', prefixIcon: Icon(Icons.person_outline))),
+                        const SizedBox(height: 12),
+                        TextField(
+                            controller: pass,
+                            obscureText: hide,
+                            autofillHints: const [AutofillHints.password],
+                            onSubmitted: (_) => submit(),
+                            decoration: InputDecoration(
+                                labelText: 'Password',
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                    onPressed: () => setState(() => hide = !hide),
+                                    icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined)))),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                            onPressed: busy ? null : submit,
+                            child: busy
+                                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                                : const Text('Login')),
+                      ]),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
       );
 }
 
@@ -183,20 +269,50 @@ class _HomeState extends State<Home> {
     final a = await showModalBottomSheet<String>(
         context: context,
         isScrollControlled: true,
-        builder: (c) => SafeArea(
+        builder: (c) {
+          Widget item(IconData icon, String x, {bool danger = false}) =>
+              SheetAction(icon, x, danger: danger, onTap: () => Navigator.pop(c, x));
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.8),
               child: ListView(shrinkWrap: true, children: [
-                ListTile(title: Text(s['name']), subtitle: Text(
-                    '${s['phone']} ${s['address']}\nTeachers/users: ${s['teachers']}  Books: ${s['books']}\n'
-                    'Questions this month: ${s['questions_month']}  Key: ${s['has_key'] ? s['key_hint'] : 'global'}')),
-                for (final x in [s['blocked'] ? 'Unblock school' : 'Block school', 'Users', 'Assign plan', 'Send message', 'Set Gemini key',
-                    if (s['has_key']) ...['Test Gemini key', 'Remove Gemini key']])
-                  ListTile(title: Text(x), onTap: () => Navigator.pop(c, x)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(s['name'], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('${s['phone']} ${s['address']}', style: const TextStyle(color: AppColors.muted)),
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      Badge2('${s['teachers']} users'),
+                      Badge2('${s['books']} books'),
+                      Badge2('${s['questions_month']} questions this month'),
+                      Badge2(s['has_key'] ? 'Keys: ${s['key_hint']}' : 'Global key', color: AppColors.ok),
+                    ]),
+                  ]),
+                ),
+                const SectionTitle('   Manage'),
+                item(Icons.group_outlined, 'Users'),
+                item(Icons.workspace_premium_outlined, 'Assign plan'),
+                item(Icons.send_outlined, 'Send message'),
+                const SectionTitle('   Gemini keys'),
+                item(Icons.vpn_key_outlined, 'Add Gemini key'),
+                if (s['has_key']) ...[
+                  item(Icons.science_outlined, 'Test Gemini keys'),
+                  item(Icons.delete_outline, 'Remove one Gemini key'),
+                  item(Icons.delete_sweep_outlined, 'Remove all Gemini keys', danger: true),
+                ],
+                const Divider(),
+                item(s['blocked'] ? Icons.check_circle_outline : Icons.block,
+                    s['blocked'] ? 'Unblock school' : 'Block school', danger: !s['blocked']),
               ]),
-            ));
+            ),
+          );
+        });
     if (!mounted || a == null) return;
     if (a == 'Assign plan') return givePlan(s);
     if (a == 'Block school' || a == 'Unblock school') {
-      if (await ask(context, '$a: ${s['name']}?', []) != null) {
+      if (await confirm(context, '$a?', message: s['name'], action: a, danger: a == 'Block school')) {
         await send('owner/schools/${s['id']}/block/', {'block': !s['blocked']});
       }
       return;
@@ -206,18 +322,36 @@ class _HomeState extends State<Home> {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => Users(s)));
       return;
     }
-    if (a == 'Test Gemini key') {
+    if (a == 'Test Gemini keys') {
       try {
         await api('owner/schools/${s['id']}/test-key/', {});
-        say('The key works.');
+        say('All keys work.');
       } catch (e) {
         say(e);
       }
       return;
     }
-    final v = await ask(context, a, a == 'Set Gemini key' ? ['New key'] : []);
-    if (v != null && (v.isEmpty || v[0].isNotEmpty)) {
-      send('owner/schools/${s['id']}/key/', {'key': v.isEmpty ? '' : v[0]});
+    if (a == 'Add Gemini key') {
+      final v = await ask(context, a, ['New key']);
+      if (v != null && v[0].isNotEmpty) await send('owner/schools/${s['id']}/keys/add/', {'key': v[0]});
+      return;
+    }
+    if (a == 'Remove one Gemini key') {
+      final hints = (s['key_hints'] ?? []) as List;
+      final i = await showModalBottomSheet<int>(
+          context: context,
+          builder: (c) => SafeArea(
+                child: ListView(shrinkWrap: true, children: [
+                  for (var i = 0; i < hints.length; i++)
+                    ListTile(title: Text('Key ${i + 1}: ${hints[i]}'), trailing: const Icon(Icons.delete),
+                        onTap: () => Navigator.pop(c, i)),
+                ]),
+              ));
+      if (i != null) await send('owner/schools/${s['id']}/keys/remove/', {'index': i});
+      return;
+    }
+    if (await confirm(context, '$a?', message: s['name'], action: 'Remove', danger: true)) {
+      await send('owner/schools/${s['id']}/key/', {'key': ''});
     }
   }
 
@@ -251,8 +385,11 @@ class _HomeState extends State<Home> {
     final toggle = p['is_active'] ? 'Deactivate plan' : 'Activate plan';
     final a = await showModalBottomSheet<String>(
         context: context,
-        builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              for (final x in ['Edit', toggle]) ListTile(title: Text(x), onTap: () => Navigator.pop(c, x)),
+        builder: (c) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SheetAction(Icons.edit_outlined, 'Edit', onTap: () => Navigator.pop(c, 'Edit')),
+              SheetAction(p['is_active'] ? Icons.toggle_off_outlined : Icons.toggle_on_outlined, toggle,
+                  onTap: () => Navigator.pop(c, toggle)),
             ])));
     if (!mounted || a == null) return;
     if (a == 'Edit') return editPlan(p);
@@ -266,86 +403,164 @@ class _HomeState extends State<Home> {
     if (v != null) send('owner/plans/${p['id']}/', {for (var i = 0; i < f.length; i++) f[i]: v[i]});
   }
 
-  Widget card(String title, String sub, [VoidCallback? tap]) =>
-      Card(child: ListTile(title: Text(title), subtitle: sub.isEmpty ? null : Text(sub), onTap: tap));
+  void open(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+  Widget pair(Widget a, Widget b) =>
+      Row(children: [Expanded(child: a), const SizedBox(width: 10), Expanded(child: b)]);
+
+  Future<void> askLogout() async {
+    if (await confirm(context, 'Log out?', action: 'Log out')) logout();
+  }
 
   List<Widget> rows(Map<String, dynamic> d) {
     if (tab == 0) {
       return [
         for (final s in d['over'] ?? [])
-          Card(color: Colors.red.shade50, child: ListTile(
-              leading: const Icon(Icons.warning, color: Colors.red),
-              title: Text(s['school']),
-              subtitle: Text('AI cost this month Rs ${s['cost_pkr']} is over your limit'))),
-        card('AI cost alert', 'Limit: Rs ${prefs.getInt('ai_limit') ?? 0} per school (0 = off)', setLimit),
-        card('Server health', 'Storage, failed requests, keys',
-            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Health()))),
-        card('Payments & subscriptions', 'Expiring, history, chart, export, referrals',
-            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Money()))),
-        card('Global books', 'Upload books for all schools',
-            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Books()))),
-        card('Rs ${d['revenue_month']}', 'Revenue this month'),
-        card('Rs ${d['revenue_total']}', 'Total revenue'),
-        card('${d['schools']} schools', '${d['users']} users, ${d['with_key']} with their own Gemini key'),
-        for (final r in d['recent']) card(r['school'], '${r['plan']}  Rs ${r['amount']}  ${r['date']}'),
+          Tile(
+              icon: Icons.warning_amber_rounded,
+              color: AppColors.danger,
+              title: s['school'],
+              subtitle: 'AI cost this month Rs ${s['cost_pkr']} is over your limit'),
+        Hero2('Revenue this month', 'Rs ${d['revenue_month']}', 'Total revenue: Rs ${d['revenue_total']}'),
+        pair(Stat('Schools', '${d['schools']}', Icons.school_outlined),
+            Stat('Users', '${d['users']}', Icons.group_outlined, color: AppColors.ok)),
+        Stat('Schools with their own Gemini key', '${d['with_key']}', Icons.vpn_key_outlined, color: AppColors.orange),
+        const SectionTitle('Manage'),
+        Tile(
+            icon: Icons.payments_outlined,
+            color: AppColors.ok,
+            title: 'Payments & subscriptions',
+            subtitle: 'Expiring, history, chart, export, referrals',
+            onTap: () => open(const Money())),
+        Tile(icon: Icons.menu_book_outlined, title: 'Global books', subtitle: 'Upload books for all schools',
+            onTap: () => open(const Books())),
+        Tile(icon: Icons.monitor_heart_outlined, color: AppColors.danger, title: 'Server health',
+            subtitle: 'Storage, failed requests, keys', onTap: () => open(const Health())),
+        Tile(icon: Icons.notifications_active_outlined, color: AppColors.orange, title: 'AI cost alert',
+            subtitle: 'Limit: Rs ${prefs.getInt('ai_limit') ?? 0} per school (0 = off)', onTap: setLimit),
+        if (d['recent'].isNotEmpty) const SectionTitle('Recent payments'),
+        for (final r in d['recent'])
+          Tile(
+              icon: Icons.receipt_long_outlined,
+              title: r['school'],
+              subtitle: '${r['plan']}  •  ${r['date']}',
+              trailing: Text('Rs ${r['amount']}',
+                  style: const TextStyle(color: AppColors.ok, fontWeight: FontWeight.w800))),
       ];
     }
     if (tab == 1) {
       return [
-        SwitchListTile(
-            title: const Text('Inactive only (30 days)'),
-            value: onlyInactive,
-            onChanged: (v) { setState(() { onlyInactive = v; data = null; page = 1; q = ''; }); load(); }),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilterChip(
+              label: const Text('Inactive only (30 days)'),
+              selected: onlyInactive,
+              onSelected: (v) { setState(() { onlyInactive = v; data = null; page = 1; q = ''; }); load(); }),
+        ),
+        const SizedBox(height: 8),
+        if (d['items'].isEmpty) const Message('No schools found.'),
         for (final s in d['items'])
-          card(s['name'], '${s['blocked'] ? 'BLOCKED  •  ' : ''}${s['plan']} ${s['expires']}${s['has_key'] ? '  • own key' : ''}', () => schoolMenu(s)),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          TextButton(onPressed: page > 1 ? () { page--; load(); } : null, child: const Text('Previous')),
-          TextButton(onPressed: d['more'] == true ? () { page++; load(); } : null, child: const Text('Next')),
-        ]),
+          Tile(
+              icon: Icons.school_outlined,
+              color: s['blocked'] ? AppColors.danger : AppColors.navyLight,
+              title: s['name'],
+              badges: [
+                if (s['blocked']) const Badge2('BLOCKED', color: AppColors.danger),
+                Badge2('${s['plan']}'),
+                if ('${s['expires']}'.isNotEmpty) Badge2('Expires ${s['expires']}', color: AppColors.muted),
+                if (s['has_key']) const Badge2('Own key', color: AppColors.ok),
+              ],
+              onTap: () => schoolMenu(s)),
+        if (page > 1 || d['more'] == true)
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            TextButton.icon(
+                onPressed: page > 1 ? () { page--; load(); } : null,
+                icon: const Icon(Icons.chevron_left_rounded),
+                label: const Text('Previous')),
+            Text('Page $page', style: const TextStyle(color: AppColors.muted)),
+            TextButton.icon(
+                onPressed: d['more'] == true ? () { page++; load(); } : null,
+                icon: const Icon(Icons.chevron_right_rounded),
+                label: const Text('Next')),
+          ]),
       ];
     }
     if (tab == 3) {
-      final m = d['month'], t = d['total'];
+      final m = d['month'], total = d['total'];
       return [
-        card('This month: Rs ${m['cost_pkr']}', '${m['calls']} calls, ${m['total_tokens']} tokens'),
-        card('Total: Rs ${t['cost_pkr']}', '${t['calls']} calls, ${t['total_tokens']} tokens'),
-        for (final s in d['schools']) card(s['school'], 'This month Rs ${s['cost_pkr']}, ${s['calls']} calls'),
+        Hero2('AI cost this month', 'Rs ${m['cost_pkr']}', '${m['calls']} calls  •  ${m['total_tokens']} tokens'),
+        Tile(icon: Icons.history, title: 'Total: Rs ${total['cost_pkr']}',
+            subtitle: '${total['calls']} calls  •  ${total['total_tokens']} tokens'),
+        const SectionTitle('By school'),
+        if (d['schools'].isEmpty) const Message('No AI usage yet.'),
+        for (final s in d['schools'])
+          Tile(
+              icon: Icons.auto_awesome_outlined,
+              color: AppColors.orange,
+              title: s['school'],
+              subtitle: '${s['calls']} calls this month',
+              trailing: Text('Rs ${s['cost_pkr']}', style: const TextStyle(fontWeight: FontWeight.w800))),
       ];
     }
+    String limit(Object? n) => '$n' == '0' ? 'Unlimited' : '$n';
     return [
+      if (d['items'].isEmpty) const Message('No plans yet. Tap + to add one.'),
       for (final p in d['items'])
-        card('${p['name']}  Rs ${p['price']}${p['is_active'] ? '' : '  (inactive)'}', '${p['period_days']} days, ${p['questions_per_month']} questions/month', () => planMenu(p)),
+        Tile(
+            icon: Icons.workspace_premium_outlined,
+            color: p['is_active'] ? AppColors.orange : AppColors.muted,
+            title: '${p['name']}  •  Rs ${p['price']}',
+            subtitle: '${p['period_days']} days',
+            badges: [
+              Badge2('${limit(p['questions_per_month'])} questions/month'),
+              Badge2('${limit(p['max_teachers'])} teachers'),
+              Badge2('${limit(p['max_books'])} books'),
+              if (!p['is_active']) const Badge2('Inactive', color: AppColors.danger),
+            ],
+            onTap: () => planMenu(p)),
     ];
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(['Dashboard', 'Schools', 'Plans', 'AI Cost'][tab]), actions: [
-          if (tab == 0) IconButton(onPressed: notify, icon: const Icon(Icons.campaign)),
-          IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
-          IconButton(onPressed: logout, icon: const Icon(Icons.logout)),
+          if (tab == 0)
+            IconButton(onPressed: notify, tooltip: 'Message all schools', icon: const Icon(Icons.campaign_outlined)),
+          IconButton(onPressed: load, tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded)),
+          IconButton(onPressed: askLogout, tooltip: 'Log out', icon: const Icon(Icons.logout_rounded)),
         ]),
-        floatingActionButton: tab == 1 || tab == 2 ? FloatingActionButton(onPressed: add, child: const Icon(Icons.add)) : null,
+        floatingActionButton: tab == 1 || tab == 2
+            ? FloatingActionButton.extended(
+                onPressed: add, icon: const Icon(Icons.add), label: Text(tab == 1 ? 'New school' : 'New plan'))
+            : null,
         body: Column(children: [
           if (tab == 1 && !onlyInactive)
-            Padding(padding: const EdgeInsets.all(8), child: TextField(
-                decoration: const InputDecoration(hintText: 'Search schools', prefixIcon: Icon(Icons.search)),
-                onSubmitted: (t) { q = t.trim(); page = 1; load(); })),
+            Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                child: TextField(
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(hintText: 'Search schools', prefixIcon: Icon(Icons.search)),
+                    onSubmitted: (t) { q = t.trim(); page = 1; load(); })),
           Expanded(
               child: error != null
-                  ? Center(child: Text(error!))
+                  ? Message(error!, icon: Icons.cloud_off_outlined, onRetry: load)
                   : data == null
                       ? const Center(child: CircularProgressIndicator())
-                      : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(8), children: rows(data!)))),
+                      : RefreshIndicator(
+                          onRefresh: load,
+                          child: ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(14, 14, 14, 90),
+                              children: rows(data!)))),
         ]),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
-          onDestinationSelected: (i) { setState(() { tab = i; data = null; page = 1; q = ''; }); load(); },
+          onDestinationSelected: (i) { setState(() { tab = i; data = null; page = 1; q = ''; onlyInactive = false; }); load(); },
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.dashboard), label: 'Dashboard'),
-            NavigationDestination(icon: Icon(Icons.school), label: 'Schools'),
-            NavigationDestination(icon: Icon(Icons.sell), label: 'Plans'),
-            NavigationDestination(icon: Icon(Icons.auto_awesome), label: 'AI'),
+            NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard_rounded), label: 'Dashboard'),
+            NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school_rounded), label: 'Schools'),
+            NavigationDestination(icon: Icon(Icons.sell_outlined), selectedIcon: Icon(Icons.sell_rounded), label: 'Plans'),
+            NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: 'AI'),
           ],
         ),
       );
@@ -378,8 +593,15 @@ class _UsersState extends State<Users> {
 
   Future<void> act(Map u, String a) async {
     final reset = a == 'password';
-    final v = await ask(context, reset ? '${u['username']}: new password' : '${u['username']}: are you sure?', reset ? ['New password'] : []);
-    if (v == null) return;
+    var v = <String>[];
+    if (reset) {
+      final typed = await ask(context, '${u['username']}: new password', ['New password']);
+      if (typed == null) return;
+      v = typed;
+    } else {
+      final label = u['active'] ? 'Block' : 'Unblock';
+      if (!await confirm(context, '$label user?', message: u['username'], action: label, danger: u['active'])) return;
+    }
     try {
       await api('owner/users/${u['id']}/$a/', reset ? {'password': v[0]} : {'block': u['active']});
       say('Done.');
@@ -394,20 +616,28 @@ class _UsersState extends State<Users> {
         appBar: AppBar(title: Text(widget.school['name'])),
         body: items == null
             ? const Center(child: CircularProgressIndicator())
-            : ListView(children: [
-                for (final u in items!)
-                  ListTile(
-                    title: Text(u['username']),
-                    subtitle: Text('${u['role']}${u['active'] ? '' : '  • BLOCKED'}${u['staff'] ? '  • staff' : ''}'),
-                    trailing: u['staff']
-                        ? null
-                        : PopupMenuButton<String>(
-                            onSelected: (a) => act(u, a),
-                            itemBuilder: (_) => [
-                                  PopupMenuItem(value: 'block', child: Text(u['active'] ? 'Block' : 'Unblock')),
-                                  const PopupMenuItem(value: 'password', child: Text('Reset password')),
-                                ]),
-                  ),
-              ]),
+            : items!.isEmpty
+                ? const Message('No users yet.')
+                : ListView(padding: const EdgeInsets.all(14), children: [
+                    for (final u in items!)
+                      Tile(
+                        icon: Icons.person_outline,
+                        color: u['active'] ? AppColors.navyLight : AppColors.danger,
+                        title: u['username'],
+                        badges: [
+                          Badge2('${u['role']}'),
+                          if (u['staff']) const Badge2('Staff', color: AppColors.orange),
+                          if (!u['active']) const Badge2('BLOCKED', color: AppColors.danger),
+                        ],
+                        trailing: u['staff']
+                            ? null
+                            : PopupMenuButton<String>(
+                                onSelected: (a) => act(u, a),
+                                itemBuilder: (_) => [
+                                      PopupMenuItem(value: 'block', child: Text(u['active'] ? 'Block' : 'Unblock')),
+                                      const PopupMenuItem(value: 'password', child: Text('Reset password')),
+                                    ]),
+                      ),
+                  ]),
       );
 }

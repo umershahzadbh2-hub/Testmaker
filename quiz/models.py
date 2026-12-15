@@ -291,7 +291,7 @@ class School(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     logo = models.ImageField(upload_to="logos/", blank=True)
     default_template = models.CharField(max_length=20, blank=True)
-    # Is school ki apni Gemini key (encrypted). Khali ho to .env wali global GEMINI_API_KEY use hoti hai.
+    # Is school ki apni Gemini keys (encrypted, ek line mein ek). Khali ho to global GEMINI_API_KEY use hoti hai.
     gemini_key_enc = models.TextField(blank=True, editable=False)
     # Referral (Step 20): is school ka apna code. Pehli baar zaroorat par khud ban jata hai (quiz/referral.py).
     referral_code = models.CharField(max_length=12, unique=True, null=True, blank=True, editable=False)
@@ -302,16 +302,35 @@ class School(models.Model):
     def __str__(self):
         return self.name
 
+    MAX_GEMINI_KEYS = 10
+
+    @property
+    def gemini_api_keys(self):
+        """Decrypt ki hui keys ki list (khali agar na hon ya parhi na ja sakein)."""
+        from . import secrets_box
+        keys = secrets_box.decrypt(self.gemini_key_enc).split()
+        for k in keys:                      # logs mein har key alag se chhupe
+            secrets_box.remember(k)
+        return keys
+
+    @gemini_api_keys.setter
+    def gemini_api_keys(self, values):
+        from . import secrets_box
+        keys = list(dict.fromkeys(v.strip() for v in values if v and v.strip()))[:self.MAX_GEMINI_KEYS]
+        for k in keys:
+            secrets_box.remember(k)
+        self.gemini_key_enc = secrets_box.encrypt("\n".join(keys))
+
     @property
     def gemini_api_key(self):
-        """Decrypt ki hui key ("" agar na ho ya parhi na ja sake)."""
-        from . import secrets_box
-        return secrets_box.decrypt(self.gemini_key_enc)
+        """Pehli key ("" agar na ho)."""
+        keys = self.gemini_api_keys
+        return keys[0] if keys else ""
 
     @gemini_api_key.setter
     def gemini_api_key(self, value):
-        from . import secrets_box
-        self.gemini_key_enc = secrets_box.encrypt(value)
+        """Sari keys hata kar sirf yeh ek rakho ("" = sab hata do)."""
+        self.gemini_api_keys = [value]
 
     @property
     def has_own_gemini_key(self):
