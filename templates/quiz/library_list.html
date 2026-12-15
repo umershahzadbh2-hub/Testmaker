@@ -14,7 +14,7 @@ Sirf woh kitabein daalein jin ko share karne ka aap ko haq hai.</p>
 {% for o in f.options %}<option value="{{ o }}"{% if o == f.value %} selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>{% endfor %}
 </div><p><button class="btn">Filter</button>{% if filtered %} <a class="btn sec" href="{% url 'library_list' %}">Saaf karein</a>{% endif %}</p></form>
 
-{% for b in items %}<div class="card"><b>{{ b.title }}</b> <span class="{% if b.status == 'ready' %}good{% else %}wrong{% endif %}">· {{ b.get_status_display }}</span>
+{% for b in items %}<div class="card"><b>{{ b.title }}</b> <span class="{% if b.status == 'ready' %}good{% else %}wrong{% endif %}">· {% if b.status == 'ready' %}Ready{% else %}Draft{% endif %}</span>
 <div class="mut">{% if b.class_name %}Class {{ b.class_name }} · {% endif %}{{ b.display_subject }}{% if b.board %} · {{ b.board }}{% endif %} · {{ b.page_count }} pages · {{ b.nc }} chapters</div>
 <p><a class="btn" href="{% url 'library_edit' b.pk %}">Edit</a> <a class="btn sec" href="{% url 'book_chapters' b.pk %}">Chapters</a></p></div>
 {% empty %}<div class="card mut">{% if filtered %}Is filter mein koi kitab nahi.{% else %}Abhi koi global kitab nahi. Upar se upload karein.{% endif %}</div>{% endfor %}

@@ -18,7 +18,7 @@
 <tr><th>School</th><th>Signup</th><th>Haal</th></tr>
 {% for r in info.referrals %}
 <tr><td>{{ r.referred.name }}</td><td>{{ r.created|date:"d M Y" }}</td>
-<td>{{ r.get_status_display }}{% if r.status == "rewarded" %} (+{{ r.reward_days }} din){% endif %}</td></tr>
+<td>{% if r.status == "pending" %}Payment ka intezar{% elif r.status == "rewarded" %}Reward mil gaya{% else %}Reward nahi diya gaya{% endif %}{% if r.status == "rewarded" %} (+{{ r.reward_days }} din){% endif %}</td></tr>
 {% endfor %}
 </table>
 {% else %}<p class="mut">Abhi tak kisi ne aap ke code se signup nahi kiya.</p>{% endif %}

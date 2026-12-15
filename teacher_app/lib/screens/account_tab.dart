@@ -9,6 +9,7 @@ import '../widgets.dart';
 import 'delete_account.dart';
 import 'password_screen.dart';
 import 'privacy_screen.dart';
+import 'referral_screen.dart';
 import 'downloads_screen.dart';
 import 'help_screen.dart';
 import 'school_edit.dart';
@@ -155,6 +156,8 @@ class AccountTab extends StatelessWidget {
         if (s.isAdmin) ...[
           const SizedBox(height: 12),
           _Tile(icon: Icons.groups_rounded, label: tr('Teachers'), badge: 'Admin', onTap: () => _go(context, const TeachersScreen())),
+          const SizedBox(height: 12),
+          _Tile(icon: Icons.card_giftcard_rounded, label: 'Referral', badge: 'Admin', onTap: () => _go(context, const ReferralScreen())),
         ],
         const SizedBox(height: 12),
         _Tile(icon: Icons.lock_outline_rounded, label: tr('Change password'), onTap: () => _go(context, const PasswordScreen())),

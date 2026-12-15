@@ -179,7 +179,7 @@ function createScanCore(api, opts) {
       if (data.blob) it.blob = data.blob;
       emit();
     },
-    // ---- baqi (pending) pages ek ek karke, tarteeb se. Pehli nakami par ruk jata hai.
+    // ---- baqi pages ek ek karke, tarteeb se. Pehli nakami par ruk jata hai.
     uploadAll: async function () {
       if (running) return { ok: false, busy: true };
       running = true;
@@ -288,7 +288,7 @@ if (typeof document !== 'undefined' && document.getElementById('scan-config')) (
     return out;
   }
 
-  // ---------------------------------------------------------------- adhoori (pending) pages browser mein mehfooz (IndexedDB)
+  // ---------------------------------------------------------------- adhoori pages browser mein mehfooz (IndexedDB)
   var DB = null;
   function idb() {
     if (DB) return DB;
