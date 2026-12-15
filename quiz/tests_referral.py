@@ -164,10 +164,11 @@ class Signup(TestCase):
 class Pages(TestCase):
     def test_referral_page_for_admin_only(self):
         admin_u, school = make_school("boss")
+        code = referral.code_for(school)             # page se pehle code banao (warna purani in-memory school naya code likh deti)
         self.client.force_login(admin_u)
         resp = self.client.get(reverse("referral"))
-        self.assertContains(resp, referral.code_for(school))
-        self.assertContains(resp, "?ref=" + school.referral_code)
+        self.assertContains(resp, code)
+        self.assertContains(resp, "?ref=" + code)
         teacher = User.objects.create_user("t1", password="pw-12345-xyz")
         prof = access.ensure_profile(teacher)
         prof.school, prof.role = school, "teacher"

@@ -93,6 +93,23 @@ jobs:
           set -o pipefail
           python manage.py test --noinput 2>&1 | tee test_output.log
 
+      - name: Poora test log download ke liye rakho (sirf tests fail hon to)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: test_output.log
+
+      - name: Sirf failures ka khulasa (Summary tab mein, sab se upar)
+        if: failure()
+        run: |
+          {
+            echo "## Fail hone wale tests"
+            echo '```'
+            awk '/^(ERROR|FAIL):/{p=1} /^Ran [0-9]+ test/{p=0} p{print}' test_output.log | cut -c1-300 | head -400
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Pehli asal galti (sirf tests fail hon to)
         if: failure()
         run: |

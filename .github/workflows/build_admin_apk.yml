@@ -1,8 +1,7 @@
 name: Build Admin APK
 on:
   workflow_dispatch:
-  push:
-    paths: ["admin_app/**", ".github/workflows/build_admin_apk.yml"]
+  push:        # har push par chalegi (pehle sirf admin_app/** badalne par chalti thi)
 jobs:
   build:
     runs-on: ubuntu-latest

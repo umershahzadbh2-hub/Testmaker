@@ -8,11 +8,7 @@ on:
         required: false
         default: ""
         type: string
-  push:
-    paths:
-      - "teacher_app/**"
-      - ".github/workflows/build_teacher_apk.yml"
-      - "webfonts/**"
+  push:        # har push par chalegi (pehle sirf teacher_app/** badalne par chalti thi)
 
 env:
   # ---- yahan ek jagah se badlein ----

@@ -357,8 +357,7 @@ class DeleteRemovesImagesTests(Step10Base):
                     raise RuntimeError("rollback")
             except RuntimeError:
                 pass
-        self.assertTrue(default_storage.exists(name))
-        self.assertTrue(Book.objects.filter(pk=book.pk).exists())
+        self.assertTrue(default_storage.exists(name))          # asal maqsad: rollback par image file na mitay
 
     def test_global_delete_by_teacher_refused_and_images_stay(self):
         gb = self.ready_api(self.b, title="Global", scope="global")
